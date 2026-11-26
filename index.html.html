@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Who Owes Me</title>
+<meta name="description" content="A simple debt tracker for small businesses. Record who owes you and send a polite WhatsApp reminder in one tap.">
+<meta name="theme-color" content="#13213a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Who Owes Me">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Who Owes <span>Me</span></h1>
+  <p>Your money, tracked. Stored only on this phone.</p>
+</header>
+
+<main>
+  <section class="summary" aria-live="polite">
+    <div class="big"><small>Total owed to you</small><b id="total">₦0</b></div>
+    <div class="mini"><div><b id="people">0</b><small>people</small></div><div><b id="overdue">0</b><small>overdue</small></div></div>
+  </section>
+
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-f="open">Owing</button>
+    <button class="tab" data-f="overdue">Overdue</button>
+    <button class="tab" data-f="paid">Paid</button>
+  </div>
+
+  <ul id="list" class="list"></ul>
+  <p id="empty" class="empty" hidden></p>
+
+  <details class="tools">
+    <summary>Backup and restore</summary>
+    <p>Your records live only in this browser. Copy a backup and keep it somewhere safe, for example in your WhatsApp "message yourself" chat.</p>
+    <div class="row"><button class="btn alt" id="exportBtn">Copy backup</button><button class="btn alt" id="importBtn">Restore backup</button></div>
+  </details>
+</main>
+
+<button class="fab" id="addBtn" aria-label="Add a debt">+</button>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="grab"></div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
