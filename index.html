@@ -12,17 +12,33 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Who Owes Me">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css">
+<script>(function(){try{var t=localStorage.getItem("wom.theme");if(!t){var h=new Date().getHours();t=(h>=6&&h<18)?"light":"dark"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})();</script>
+<link rel="stylesheet" href="app.css">
 </head>
-<body>
+<body class="locked">
+
+<div id="splash" aria-hidden="true"><div class="ring"></div><span>&#8358;</span></div>
+
+<div id="lock" hidden>
+  <div class="lock-card">
+    <div class="lock-logo">&#8358;</div>
+    <h2 id="lockTitle">Enter your PIN</h2>
+    <p id="lockSub" class="lock-sub"></p>
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <div class="keys" id="keys"></div>
+    <button class="linkbtn" id="forgot">Forgot PIN?</button>
+  </div>
+</div>
+
 <header class="top">
+  <button class="theme" id="themeBtn" aria-label="Switch light or dark mode">&#9680;</button>
   <h1>Who Owes <span>Me</span></h1>
   <p>Your money, tracked. Stored only on this phone.</p>
 </header>
 
 <main>
   <section class="summary" aria-live="polite">
-    <div class="big"><small>Total owed to you</small><b id="total">₦0</b></div>
+    <div class="big"><small>Total owed to you</small><b id="total">&#8358;0</b></div>
     <div class="mini"><div><b id="people">0</b><small>people</small></div><div><b id="overdue">0</b><small>overdue</small></div></div>
   </section>
 
@@ -36,11 +52,19 @@
   </div>
 
   <ul id="list" class="list"></ul>
-  <p id="empty" class="empty" hidden></p>
+  <div id="empty" class="empty" hidden>
+    <svg viewBox="0 0 120 120" width="120" height="120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="60" cy="62" r="34" class="coin"/><circle cx="60" cy="62" r="26" opacity=".35"/>
+      <path d="M50 74V50l20 24V50M46 58h28M46 66h28"/>
+      <path d="M96 22v10M91 27h10M20 30v8M16 34h8M100 88v6M97 91h6" opacity=".7"/>
+    </svg>
+    <p id="emptyTxt"></p>
+  </div>
 
   <details class="tools">
-    <summary>Backup and restore</summary>
-    <p>Your records live only in this browser. Copy a backup and keep it somewhere safe, for example in your WhatsApp "message yourself" chat.</p>
+    <summary>Settings, security and backup</summary>
+    <p>Your records live only in this app on this phone. The PIN keeps other people out. Copy a backup now and then and keep it somewhere safe, for example in your WhatsApp "message yourself" chat.</p>
+    <div class="row"><button class="btn alt" id="lockNow">Lock now</button><button class="btn alt" id="changePin">Change PIN</button></div>
     <div class="row"><button class="btn alt" id="exportBtn">Copy backup</button><button class="btn alt" id="importBtn">Restore backup</button></div>
   </details>
 </main>
@@ -53,6 +77,7 @@
     <div id="sheetBody"></div>
   </div>
 </div>
+<div id="confetti" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="app.js"></script>
 </body>
