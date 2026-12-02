@@ -141,3 +141,30 @@ input:focus,textarea:focus{outline:0;border-color:var(--gold);box-shadow:0 0 0 4
 @keyframes fall{to{transform:translate(var(--dx),105vh) rotate(var(--r));opacity:.9}}
 .reccode{font:700 32px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;text-align:center;background:var(--card);border:2px dashed var(--gold);border-radius:16px;padding:20px 8px;margin:12px 0 6px;word-break:break-all}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#splash{display:none}}
+
+.steps{margin:6px 0 0;padding-left:20px;color:var(--ink);font-size:15px}.steps li{margin:6px 0}
+.sheet h3{margin:18px 0 4px;font-size:16px}
+.warn{background:var(--amber-s);color:var(--amber);border-radius:14px;padding:12px 14px;font-size:14px;margin-top:14px}
+
+.keys .bio-key{position:relative;visibility:hidden;color:var(--gold);background:transparent;border-color:transparent;display:grid;place-items:center}
+.keys .bio-key.on{visibility:visible;background:rgba(224,174,74,.1);border-color:rgba(224,174,74,.45)}
+.keys .bio-key.on::before{content:"";position:absolute;inset:-6px;border-radius:50%;border:1.5px solid rgba(224,174,74,.55);animation:ring 2.4s ease-out infinite;pointer-events:none}
+@keyframes ring{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.3);opacity:0}}
+.bio-key svg,.bigbio svg{width:36px;height:36px;display:block;overflow:visible}
+.bio-key .sl,.bigbio .sl{opacity:0}
+.bio-key.scan .sl{opacity:1;animation:sweep .8s ease-in-out infinite alternate}
+.bio-key.scan svg{animation:bob .8s ease-in-out infinite}
+@keyframes sweep{from{transform:translateY(0)}to{transform:translateY(18px)}}
+@keyframes bob{50%{transform:scale(.9)}}
+.keys .bio-key.good{background:#2f9d63;border-color:#62c78d;color:#fff;transform:scale(1.08);transition:all .25s}
+.dots.ok i{background:#62c78d;border-color:#62c78d;transition:.2s}
+#lock.out{animation:lockout .34s ease forwards}
+@keyframes lockout{to{opacity:0;transform:scale(1.04)}}
+.bigbio{position:relative;width:88px;height:88px;margin:8px auto 14px;border-radius:50%;display:grid;place-items:center;color:var(--gold);background:rgba(224,174,74,.12);border:1.5px solid rgba(224,174,74,.4)}
+.bigbio::before{content:"";position:absolute;inset:-8px;border-radius:50%;border:1.5px solid rgba(224,174,74,.5);animation:ring 2.2s ease-out infinite}
+.bigbio svg{width:46px;height:46px}.bigbio .sl{opacity:1;animation:sweep1 1.4s ease-in-out infinite alternate}
+@keyframes sweep1{from{transform:translateY(0)}to{transform:translateY(18px)}}
+.sheet .bigbio+h2{text-align:center}.sheet .bigbio~.sub{text-align:center}
+
+.hist .pr{display:flex;align-items:center;gap:10px}
+.rm{border:0;background:none;color:var(--red);font-size:12px;font-weight:700;cursor:pointer;padding:2px 4px}

@@ -89,7 +89,7 @@
       if(animate)li.style.animationDelay=(i*55)+"ms";
       var top=el("div","top-row");
       top.appendChild(avatar(d.name));
-      var w=el("div","who");w.appendChild(el("b",null,d.name));w.appendChild(el("span",null,d.note||(isOpen?"Tap for details":"Paid in full")));
+      var w=el("div","who");w.appendChild(el("b",null,d.name));w.appendChild(el("span",null,d.note||(isOpen?"Tap to view or edit":"Paid in full")));
       top.appendChild(w);
       var am=el("div","amt");am.appendChild(el("b",null,isOpen?naira(bal(d)):naira(d.amount)));
       if(part)am.appendChild(el("small",null,"of "+naira(d.amount)));
@@ -127,7 +127,7 @@
   function openForm(d){
     sheet(function(b){
       b.appendChild(el("h2",null,d?"Edit record":"Add a debt"));
-      b.appendChild(el("p","sub","Who owes you, and how much?"));
+      b.appendChild(el("p","sub",d?"Change anything below, then tap Save. Received so far: "+naira(paidSum(d))+".":"Who owes you, and how much?"));
       var n=field(b,"Name","text",d&&d.name,"e.g. Mama Chidi");
       var p=field(b,"WhatsApp number (optional)","tel",d&&d.phone,"e.g. 0803 000 0000");
       var a=field(b,"Amount owed (₦)","number",d&&d.amount,"e.g. 25000");
@@ -137,6 +137,7 @@
         var amt=parseFloat(a.value);
         if(!n.value.trim()){toast("Enter a name");return}
         if(!(amt>0)){toast("Enter an amount");return}
+        if(d&&amt<paidSum(d)&&!confirm("This amount is less than the "+naira(paidSum(d))+" already received, so the record will show as fully paid. Continue?"))return;
         if(d){d.name=n.value.trim();d.phone=p.value.trim();d.amount=amt;d.due=dd.value;d.note=nt.value.trim()}
         else debts.push({id:Date.now().toString(36),name:n.value.trim(),phone:p.value.trim(),amount:amt,due:dd.value,note:nt.value.trim(),payments:[],created:new Date().toISOString()});
         save();animate=true;render();close();toast("Saved")};
@@ -170,6 +171,7 @@
       var hw=el("div");hw.appendChild(el("h2",null,d.name));
       hw.appendChild(el("p","sub",(bal(d)>0?naira(bal(d))+" left of "+naira(d.amount):"Fully paid ("+naira(d.amount)+")")+(d.note?" · "+d.note:"")));
       head.appendChild(hw);b.appendChild(head);
+      var eb=el("button","btn alt block","✎  Edit name, amount, date or note");eb.onclick=function(){openForm(d)};b.appendChild(eb);
       if(d.payments.length&&bal(d)>0){var pg=el("div","prog"),pi=el("i");pi.style.width=Math.min(100,Math.round(paidSum(d)/d.amount*100))+"%";pg.appendChild(pi);b.appendChild(pg)}
       if(bal(d)>0){
         b.appendChild(el("label",null,"Message to send (you can edit it)"));
@@ -192,7 +194,7 @@
       }
       if(d.payments.length){
         b.appendChild(el("label",null,"Payments received"));
-        var ul=el("ul","hist");d.payments.forEach(function(p){var li=el("li");li.appendChild(el("span",null,fmtDate(p.date)));li.appendChild(el("b",null,naira(p.amt)));ul.appendChild(li)});b.appendChild(ul);
+        var ul=el("ul","hist");d.payments.forEach(function(p,i){var li=el("li");li.appendChild(el("span",null,fmtDate(p.date)));var r=el("span","pr");r.appendChild(el("b",null,naira(p.amt)));var x=el("button","rm","Remove");x.onclick=function(){if(confirm("Remove this payment of "+naira(p.amt)+"?")){d.payments.splice(i,1);save();render();openDetail(id);toast("Payment removed")}};r.appendChild(x);li.appendChild(r);ul.appendChild(li)});b.appendChild(ul);
       }
       var same=debts.filter(function(x){return key(x.name)===key(d.name)});
       if(same.length>1){
@@ -247,9 +249,10 @@
   function buildKeys(){
     var k=$("keys");if(k.children.length)return;
     ["1","2","3","4","5","6","7","8","9","","0","⌫"].forEach(function(t){
-      var b=el("button",t?"":"blank",t);b.type="button";var flash=function(){if(!t)return;b.classList.remove("tap");void b.offsetWidth;b.classList.add("tap")};b.addEventListener("pointerdown",flash);b.addEventListener("touchstart",flash,{passive:true});b.addEventListener("animationend",function(){b.classList.remove("tap")});
-      b.onclick=function(){if(!t)return;if(t==="⌫")entry=entry.slice(0,-1);else if(entry.length<4)entry+=t;paintDots();if(entry.length===4&&pinResolve){var r=pinResolve,e=entry;pinResolve=null;setTimeout(function(){r(e)},120)}};
+      var b=el("button",t?"":"blank bio-key",t);b.type="button";if(!t){b.setAttribute("aria-label","Unlock with biometrics");b.innerHTML=bioIcon()}var flash=function(){if(!t)return;b.classList.remove("tap");void b.offsetWidth;b.classList.add("tap")};b.addEventListener("pointerdown",flash);b.addEventListener("touchstart",flash,{passive:true});b.addEventListener("animationend",function(){b.classList.remove("tap")});
+      b.onclick=function(){if(!t){if(b.classList.contains("on"))bioUnlock();return}if(t==="⌫")entry=entry.slice(0,-1);else if(entry.length<4)entry+=t;paintDots();if(entry.length===4&&pinResolve){var r=pinResolve,e=entry;pinResolve=null;setTimeout(function(){r(e)},120)}};
       k.appendChild(b)});
+    showBioBtn(bioShow);
   }
   function paintDots(){Array.prototype.forEach.call($("dots").children,function(d,i){d.classList.toggle("on",i<entry.length)})}
   function askPin(title,sub){
@@ -257,8 +260,9 @@
     return new Promise(function(res){pinResolve=res});
   }
   function shake(msg){var d=$("dots");d.classList.remove("shake");void d.offsetWidth;d.classList.add("shake");$("lockSub").textContent=msg}
-  function openApp(){unlocked=true;$("lock").hidden=true;document.body.classList.remove("locked");animate=true;render()}
+  function openApp(){unlocked=true;showBioBtn(false);$("installBanner").hidden=standalone()||!!lsGet("wom.noinstall");$("lock").hidden=true;document.body.classList.remove("locked");animate=true;render();setTimeout(function(){if(getRec()&&!lsGet("wom.bioasked")&&bioSupported&&!bioId()&&$("overlay").hidden)offerBio()},900)}
   function setupPin(msg){
+    showBioBtn(false);
     return askPin("Create a 4-digit PIN",msg||"This keeps your records private.").then(function(p1){
       return askPin("Confirm your PIN","Enter it once more.").then(function(p2){
         if(p1!==p2){return setupPin("The PINs did not match. Try again.")}
@@ -270,11 +274,12 @@
   function lockedUntil(){return parseInt(localStorage.getItem("wom.until")||"0",10)}
   function unlockFlow(msg){
     var left=Math.ceil((lockedUntil()-Date.now())/1000);
+    showBioBtn(left<=0);
     if(left>0){return askPin("Too many tries","Wait "+left+" seconds, then try again.").then(function(){return unlockFlow()})}
     return askPin("Enter your PIN",msg).then(function(p){
       var rec=getPin();
       return hashPin(p,rec.salt).then(function(h){
-        if(h===rec.hash){localStorage.removeItem("wom.fails");openApp();return}
+        if(h===rec.hash){localStorage.removeItem("wom.fails");localStorage.removeItem("wom.bf");$("dots").classList.add("ok");return new Promise(function(r){setTimeout(r,260)}).then(function(){$("dots").classList.remove("ok");openApp()})}
         var f=(parseInt(localStorage.getItem("wom.fails")||"0",10)+1);localStorage.setItem("wom.fails",f);
         if(f>=5){localStorage.setItem("wom.until",Date.now()+30000);localStorage.setItem("wom.fails","0")}
         shake(f>=5?"Too many tries. Locked for 30 seconds.":"Wrong PIN. "+(5-f)+" tries left.");
@@ -293,7 +298,7 @@
     for(var k=0;k<8;k++)out+=ALPHA[arr[k]%ALPHA.length];
     return out.slice(0,4)+"-"+out.slice(4);
   }
-  function makeRecovery(){
+  function makeRecovery(first){
     var code=randomCode(),salt=Math.random().toString(36).slice(2)+Date.now().toString(36);
     return hashPin(normCode(code),salt).then(function(h){
       localStorage.setItem(RECKEY,JSON.stringify({salt:salt,hash:h}));
@@ -303,14 +308,14 @@
         b.appendChild(el("div","reccode",code));
         var c=el("button","btn alt block","Copy code");c.onclick=function(){
           if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(function(){toast("Code copied")},function(){prompt("Copy this code:",code)});else prompt("Copy this code:",code)};
-        var d=el("button","btn block","I have saved it");d.onclick=function(){close()};
+        var d=el("button","btn block","I have saved it");d.onclick=function(){close();if(first)setTimeout(offerBio,250)};
         b.appendChild(c);b.appendChild(d);
       });
     });
   }
-  function ensureRecovery(){if(!getRec())makeRecovery()}
+  function ensureRecovery(){if(!getRec())makeRecovery(true)}
   function eraseAll(){
-    localStorage.removeItem(KEY);localStorage.removeItem(PINKEY);localStorage.removeItem(RECKEY);localStorage.removeItem("wom.fails");localStorage.removeItem("wom.until");debts=[];pinResolve=null;setupPin();
+    localStorage.removeItem(KEY);localStorage.removeItem(PINKEY);localStorage.removeItem(RECKEY);localStorage.removeItem("wom.bio");localStorage.removeItem("wom.fails");localStorage.removeItem("wom.until");debts=[];pinResolve=null;setupPin();
   }
   $("forgot").onclick=function(){
     var rec=getRec();
@@ -329,7 +334,7 @@
   $("recBtn").onclick=function(){if(!getRec()||confirm("Make a new recovery code? The old one will stop working.")){makeRecovery()}};
   $("lockNow").onclick=lockApp;
   $("changePin").onclick=function(){
-    var rec=getPin();$("overlay").hidden=true;document.body.classList.add("locked");
+    var rec=getPin();showBioBtn(false);$("overlay").hidden=true;document.body.classList.add("locked");
     askPin("Enter current PIN","").then(function(p){return hashPin(p,rec.salt)}).then(function(h){
       if(h!==rec.hash){openApp();toast("Wrong PIN. Nothing changed.");return}
       return setupPin("Choose your new PIN.").then(function(){toast("PIN changed")});
@@ -339,6 +344,91 @@
     if(document.hidden){hiddenAt=Date.now()}
     else if(unlocked&&hiddenAt&&Date.now()-hiddenAt>60000){lockApp()}
   });
+
+  /* ---------- biometrics (Face ID / Touch ID / fingerprint) ---------- */
+  var BIOKEY="wom.bio",bioSupported=false,bioShow=false;
+  function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  function bioId(){return lsGet(BIOKEY)}
+  function toB64(buf){var s="",a=new Uint8Array(buf);for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s)}
+  function fromB64(s){var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
+  function rnd(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return a}
+  function bioName(){return "Face ID / fingerprint"}
+  function isFaceDevice(){return /iPhone/.test(navigator.userAgent)&&Math.max(screen.width,screen.height)>=812}
+  function bioIcon(){
+    var sw=' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+    return isFaceDevice()
+      ?'<svg viewBox="0 0 32 32"'+sw+' aria-hidden="true"><path d="M4 11V8a4 4 0 0 1 4-4h3M21 4h3a4 4 0 0 1 4 4v3M28 21v3a4 4 0 0 1-4 4h-3M11 28H8a4 4 0 0 1-4-4v-3"/><path d="M12 12v2.5M20 12v2.5M16 12v5h-1.5M12 22c2.5 2 5.5 2 8 0"/><line class="sl" x1="7" y1="7" x2="25" y2="7"/></svg>'
+      :'<svg viewBox="0 0 32 32"'+sw+' aria-hidden="true"><path d="M6 12a10 10 0 0 1 20 0"/><path d="M9 28c-1-3-1-6-1-9a8 8 0 0 1 16 0c0 3 .5 6 1.5 8"/><path d="M13 29c-.8-3-1-6-1-10a4 4 0 0 1 8 0c0 3 .5 5.5 1 7"/><path d="M16 19c0 4 .4 6.5 1 8.5"/><line class="sl" x1="5" y1="7" x2="27" y2="7"/></svg>';
+  }
+  function bioBlocked(){return parseInt(lsGet("wom.bf")||"0",10)>=5}
+  function bioKeyEl(){return document.querySelector(".bio-key")}
+  function showBioBtn(on){bioShow=on;var k=bioKeyEl();if(k)k.classList.toggle("on",!!(on&&bioSupported&&bioId()&&!bioBlocked()))}
+  function paintBio(){var t=$("bioToggle");t.hidden=!bioSupported;t.textContent=bioName()+" unlock: "+(bioId()?"On":"Off");showBioBtn(bioShow)}
+  function bioCheck(){
+    try{if(window.isSecureContext&&window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable&&navigator.credentials){
+      PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function(ok){bioSupported=!!ok;paintBio()}).catch(function(){})}}catch(e){}
+  }
+  function enableBio(){
+    navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:"Who Owes Me"},user:{id:rnd(16),name:"owner",displayName:"Owner"},
+      pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},timeout:60000,attestation:"none"}})
+    .then(function(cred){localStorage.setItem(BIOKEY,toB64(cred.rawId));paintBio();toast("Biometric unlock is on")})
+    .catch(function(){toast("Could not turn it on")});
+  }
+  function bioUnlock(){
+    var id=bioId(),k=bioKeyEl();if(!id||bioBlocked()||(k&&k.classList.contains("scan")))return;
+    if(k){k.classList.remove("good");k.classList.add("scan")}
+    navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:"public-key",id:fromB64(id),transports:["internal"]}],userVerification:"required",timeout:60000}})
+    .then(function(){
+      localStorage.removeItem("wom.bf");localStorage.removeItem("wom.fails");
+      if(k){k.classList.remove("scan");k.classList.add("good")}
+      $("lock").classList.add("out");
+      setTimeout(function(){pinResolve=null;$("lock").classList.remove("out");if(k)k.classList.remove("good");openApp()},340);
+    })
+    .catch(function(){
+      if(k)k.classList.remove("scan");
+      var n=parseInt(lsGet("wom.bf")||"0",10)+1;localStorage.setItem("wom.bf",String(n));
+      if(n>=5){showBioBtn(true);shake("Too many tries. Use your PIN.")}
+      else shake("Not recognised. "+(5-n)+" tries left, or use your PIN.");
+    });
+  }
+  function offerBio(){
+    if(!bioSupported||bioId())return;
+    try{localStorage.setItem("wom.bioasked","1")}catch(e){}
+    sheet(function(b){
+      var ic=el("div","bigbio");ic.innerHTML=bioIcon();b.appendChild(ic);
+      b.appendChild(el("h2",null,"Unlock faster"));
+      b.appendChild(el("p","sub","Use "+bioName()+" instead of typing your PIN. There is no selfie screen: your phone checks privately. Your PIN stays as a backup, and after 5 failed tries only the PIN works."));
+      var y=el("button","btn block","Turn on");y.onclick=function(){close();enableBio()};
+      var n=el("button","btn alt block","Not now");n.onclick=close;
+      b.appendChild(y);b.appendChild(n);
+    });
+  }
+  $("bioToggle").onclick=function(){
+    if(bioId()){if(confirm("Turn off "+bioName()+" unlock? You will use your PIN.")){localStorage.removeItem(BIOKEY);localStorage.removeItem("wom.bf");paintBio();toast("Turned off")}}
+    else enableBio();
+  };
+
+  /* ---------- install guide ---------- */
+  var deferredInstall=null;
+  window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferredInstall=e});
+  function standalone(){return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true}
+  function openInstall(){
+    try{localStorage.setItem("wom.noinstall","1")}catch(e){}
+    $("installBanner").hidden=true;
+    sheet(function(b){
+      b.appendChild(el("h2",null,"Install on your phone"));
+      b.appendChild(el("p","sub","Put Who Owes Me on your home screen so it opens like a normal app, full screen and offline."));
+      if(deferredInstall){var ib=el("button","btn block","Install now");ib.onclick=function(){deferredInstall.prompt();deferredInstall=null;close()};b.appendChild(ib)}
+      function steps(title,list){b.appendChild(el("h3",null,title));var ol=el("ol","steps");list.forEach(function(s){ol.appendChild(el("li",null,s))});b.appendChild(ol)}
+      steps("iPhone (use Safari)",["Open the app link in Safari, not inside WhatsApp or another app.","Tap the Share button (the square with an arrow pointing up).","Scroll down and tap Add to Home Screen.","Tap Add. The icon appears on your home screen."]);
+      steps("Android (use Chrome)",["Open the app link in Chrome.","Tap the three dots menu at the top right.","Tap Install app, or Add to Home screen.","Tap Install. The icon appears on your home screen."]);
+      b.appendChild(el("div","warn","Important: the installed app and the browser keep their records separately. Install first, then add your records. If you already have records in the browser, tap Settings > Save backup file, then open the installed app and use Restore from file."));
+      var c=el("button","btn alt block","Close");c.onclick=close;b.appendChild(c);
+    });
+  }
+  $("installBtn").onclick=openInstall;
+  $("installBanner").onclick=openInstall;
 
   /* ---------- wiring ---------- */
   document.querySelectorAll(".tab").forEach(function(t){t.onclick=function(){setFilter(t.dataset.f)}});
@@ -376,7 +466,7 @@
   $("q").oninput=function(){query=this.value;animate=false;render()};
   $("sortBtn").onclick=function(){var k=Object.keys(SORTS);sortBy=k[(k.indexOf(sortBy)+1)%k.length];animate=true;render()};
 
-  load();
+  load();bioCheck();
   if(getPin())unlockFlow();else setupPin();
   if("serviceWorker"in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
 })();

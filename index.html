@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Who Owes Me">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>(function(){try{var t=localStorage.getItem("wom.theme");if(!t){var h=new Date().getHours();t=(h>=6&&h<18)?"light":"dark"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})();</script>
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="app.css?v=7">
 </head>
 <body class="locked">
 
@@ -53,6 +53,7 @@
   </section>
 
   <button class="alert" id="alert" hidden></button>
+  <button class="nudge" id="installBanner" hidden>Install this app on your home screen. Tap to see how.</button>
   <button class="nudge" id="nudge" hidden>Back up your records so you never lose them. Tap to save a backup file.</button>
 
   <div class="find" id="find">
@@ -83,6 +84,7 @@
     <summary>Settings, security and backup</summary>
     <p>Your records live only in this app on this phone. The PIN keeps other people out. Save a backup file now and then, and keep it somewhere safe such as WhatsApp "message yourself" or Google Drive.</p>
     <div class="row"><button class="btn alt" id="lockNow">Lock now</button><button class="btn alt" id="changePin">Change PIN</button><button class="btn alt" id="recBtn">Recovery code</button></div>
+    <div class="row"><button class="btn alt" id="bioToggle" hidden>Unlock with biometrics</button><button class="btn alt" id="installBtn">How to install</button></div>
     <div class="row"><button class="btn alt" id="fileOut">Save backup file</button><button class="btn alt" id="fileInBtn">Restore from file</button></div>
     <div class="row"><button class="btn alt" id="exportBtn">Copy as text</button><button class="btn alt" id="importBtn">Paste text backup</button></div>
     <input type="file" id="fileIn" accept=".json,application/json,text/plain" hidden>
@@ -99,6 +101,6 @@
 </div>
 <div id="confetti" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
