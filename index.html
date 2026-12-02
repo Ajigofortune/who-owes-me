@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Who Owes Me">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>(function(){try{var t=localStorage.getItem("wom.theme");if(!t){var h=new Date().getHours();t=(h>=6&&h<18)?"light":"dark"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})();</script>
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body class="locked">
 
@@ -31,26 +31,44 @@
 </div>
 
 <header class="top">
-  <button class="theme" id="themeBtn" aria-label="Switch light or dark mode">&#9680;</button>
-  <h1>Who Owes <span>Me</span></h1>
+  <div class="bar">
+    <div class="brand"><span class="logo">&#8358;</span><h1>Who Owes <span>Me</span></h1></div>
+    <div class="actions">
+      <button class="ibtn" id="insBtn" aria-label="Insights"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+      <button class="ibtn" id="themeBtn" aria-label="Switch light or dark mode"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    </div>
+  </div>
   <p>Your money, tracked. Stored only on this phone.</p>
 </header>
 
 <main>
   <section class="summary" aria-live="polite">
-    <div class="big"><small>Total owed to you</small><b id="total">&#8358;0</b></div>
-    <div class="mini"><div><b id="people">0</b><small>people</small></div><div><b id="overdue">0</b><small>overdue</small></div></div>
+    <small class="lbl">Total owed to you</small>
+    <b id="total" class="total">&#8358;0</b>
+    <div class="stats">
+      <div class="stat"><b id="people">0</b><small>people</small></div>
+      <div class="stat late"><b id="overdue">0</b><small>overdue</small></div>
+      <div class="stat good"><b id="collMonth">&#8358;0</b><small>collected this month</small></div>
+    </div>
   </section>
 
   <button class="alert" id="alert" hidden></button>
+  <button class="nudge" id="nudge" hidden>Back up your records so you never lose them. Tap to save a backup file.</button>
 
-  <div class="tabs" role="tablist">
+  <div class="find" id="find">
+    <label class="box"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search name or note" autocomplete="off"></label>
+    <button class="chip" id="sortBtn" aria-label="Change sorting">Due date</button>
+  </div>
+
+  <div class="tabs" id="tabs" role="tablist">
+    <i class="ind"></i>
     <button class="tab on" data-f="open">Owing</button>
     <button class="tab" data-f="soon">Due soon</button>
     <button class="tab" data-f="overdue">Overdue</button>
-    <button class="tab" data-f="paid">Paid</button>
+    <button class="tab" data-f="paid">Archive</button>
   </div>
 
+  <p id="archNote" class="archnote" hidden></p>
   <ul id="list" class="list"></ul>
   <div id="empty" class="empty" hidden>
     <svg viewBox="0 0 120 120" width="120" height="120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -63,9 +81,11 @@
 
   <details class="tools">
     <summary>Settings, security and backup</summary>
-    <p>Your records live only in this app on this phone. The PIN keeps other people out. Copy a backup now and then and keep it somewhere safe, for example in your WhatsApp "message yourself" chat.</p>
-    <div class="row"><button class="btn alt" id="lockNow">Lock now</button><button class="btn alt" id="changePin">Change PIN</button></div>
-    <div class="row"><button class="btn alt" id="exportBtn">Copy backup</button><button class="btn alt" id="importBtn">Restore backup</button></div>
+    <p>Your records live only in this app on this phone. The PIN keeps other people out. Save a backup file now and then, and keep it somewhere safe such as WhatsApp "message yourself" or Google Drive.</p>
+    <div class="row"><button class="btn alt" id="lockNow">Lock now</button><button class="btn alt" id="changePin">Change PIN</button><button class="btn alt" id="recBtn">Recovery code</button></div>
+    <div class="row"><button class="btn alt" id="fileOut">Save backup file</button><button class="btn alt" id="fileInBtn">Restore from file</button></div>
+    <div class="row"><button class="btn alt" id="exportBtn">Copy as text</button><button class="btn alt" id="importBtn">Paste text backup</button></div>
+    <input type="file" id="fileIn" accept=".json,application/json,text/plain" hidden>
   </details>
 </main>
 
@@ -79,6 +99,6 @@
 </div>
 <div id="confetti" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
