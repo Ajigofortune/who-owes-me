@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Who Owes Me">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>(function(){try{var t=localStorage.getItem("wom.theme");if(!t){var h=new Date().getHours();t=(h>=6&&h<18)?"light":"dark"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})();</script>
-<link rel="stylesheet" href="app.css?v=10">
+<link rel="stylesheet" href="app.css?v=11">
 </head>
 <body class="locked">
 
@@ -33,13 +33,16 @@
 <header class="top">
   <div class="bar">
     <div class="brand"><span class="logo">&#8358;</span><h1>Who Owes <span>Me</span></h1></div>
-    <div class="actions">
-      <button class="ibtn" id="insBtn" aria-label="Insights"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
-      <button class="ibtn" id="themeBtn" aria-label="Switch light or dark mode"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
-    </div>
+    <div class="actions"><button class="ibtn" id="menuBtn" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
   </div>
   <p>Your money, tracked. Stored only on this phone.</p>
 </header>
+<nav class="menu" id="menuPanel" hidden>
+  <button class="mrow" id="insBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Insights</span></button>
+  <button class="mrow" id="themeBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span id="themeLbl">Dark mode</span></button>
+  <button class="mrow" id="settingsBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
+</nav>
+
 
 <main>
   <section class="summary" aria-live="polite">
@@ -79,21 +82,24 @@
     </svg>
     <p id="emptyTxt"></p>
   </div>
-
-  <details class="tools">
-    <summary>Settings, security and backup</summary>
-    <p>Your records live only in this app on this phone. The PIN keeps other people out. Save a backup file now and then, and keep it somewhere safe such as WhatsApp "message yourself" or Google Drive.</p>
-    <div class="row"><button class="btn alt" id="lockNow">Lock now</button><button class="btn alt" id="changePin">Change PIN</button><button class="btn alt" id="recBtn">Recovery code</button></div>
-    <div class="row"><button class="btn alt" id="meBtn">My details (creditor)</button><button class="btn alt" id="useBtn">Responsible use</button></div>
-    <div class="row"><button class="btn alt" id="bioToggle" hidden>Unlock with biometrics</button><button class="btn alt" id="installBtn">How to install</button></div>
-    <div class="row"><button class="btn alt" id="fileOut">Save backup file</button><button class="btn alt" id="fileInBtn">Restore from file</button></div>
-    <div class="row"><button class="btn alt" id="exportBtn">Copy as text</button><button class="btn alt" id="importBtn">Paste text backup</button></div>
-    <input type="file" id="fileIn" accept=".json,application/json,text/plain" hidden>
-  </details>
 </main>
 
 <button class="fab" id="addBtn" aria-label="Add a debt">+</button>
 
+<div id="parking" hidden>
+<div id="settingsPanel">
+  <p class="sintro">Your records live only in this app, on this phone. The PIN keeps other people out. Save a backup file now and then and keep it somewhere safe.</p>
+  <h3 class="sh">Security</h3>
+  <div class="slist"><button class="srow" id="lockNow"><span>Lock now</span><i>&#8250;</i></button><button class="srow" id="changePin"><span>Change PIN</span><i>&#8250;</i></button><button class="srow" id="recBtn"><span>Recovery code</span><i>&#8250;</i></button><button class="srow" id="bioToggle" hidden><span>Face ID / fingerprint unlock</span><i>&#8250;</i></button></div>
+  <h3 class="sh">Agreements</h3>
+  <div class="slist"><button class="srow" id="meBtn"><span>My details (the creditor)</span><i>&#8250;</i></button></div>
+  <h3 class="sh">Backup and data</h3>
+  <div class="slist"><button class="srow" id="fileOut"><span>Save backup file</span><i>&#8250;</i></button><button class="srow" id="fileInBtn"><span>Restore from file</span><i>&#8250;</i></button><button class="srow" id="exportBtn"><span>Copy backup as text</span><i>&#8250;</i></button><button class="srow" id="importBtn"><span>Paste text backup</span><i>&#8250;</i></button></div>
+  <h3 class="sh">Help</h3>
+  <div class="slist"><button class="srow" id="installBtn"><span>How to install this app</span><i>&#8250;</i></button><button class="srow" id="useBtn"><span>Responsible use</span><i>&#8250;</i></button></div>
+  <input type="file" id="fileIn" accept=".json,application/json,text/plain" hidden>
+</div>
+</div>
 <div class="overlay" id="overlay" hidden>
   <div class="sheet" role="dialog" aria-modal="true">
     <div class="grab"></div>
@@ -105,6 +111,6 @@
 <div id="docView" class="docview" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

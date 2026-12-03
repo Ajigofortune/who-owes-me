@@ -116,7 +116,8 @@
   function setFilter(f){filter=f;animate=true;$("tabs").style.setProperty("--i",FILTERS.indexOf(f));document.querySelectorAll(".tab").forEach(function(o){o.classList.toggle("on",o.dataset.f===f)});render()}
 
   /* ---------- sheets ---------- */
-  function sheet(build){var b=$("sheetBody");b.innerHTML="";build(b);$("overlay").hidden=false}
+  function park(){var sp=$("settingsPanel");if(sp.parentNode!==$("parking"))$("parking").appendChild(sp)}
+  function sheet(build){var b=$("sheetBody");park();b.innerHTML="";build(b);$("overlay").hidden=false}
   function close(){$("overlay").hidden=true}
   $("sheetX").onclick=close;document.querySelector(".grab").onclick=close;
   $("overlay").addEventListener("click",function(e){if(e.target===$("overlay"))close()});
@@ -375,9 +376,20 @@
   function enableBio(){
     navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:"Who Owes Me"},user:{id:rnd(16),name:"owner",displayName:"Owner"},
       pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
-      authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},timeout:60000,attestation:"none"}})
+      authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},timeout:60000,attestation:"none",hints:["client-device"]}})
     .then(function(cred){localStorage.setItem(BIOKEY,toB64(cred.rawId));paintBio();toast("Biometric unlock is on")})
-    .catch(function(){toast("Could not turn it on")});
+    .catch(function(){bioHelp()});
+  }
+  function bioHelp(){
+    sheet(function(b){
+      b.appendChild(el("h2",null,"Face ID did not finish"));
+      b.appendChild(el("p","sub","On a website, Face ID and fingerprint work through a passkey. iPhones keep passkeys in iCloud Keychain, so this needs iCloud Keychain switched on. Banking apps can use Face ID directly because they are installed apps. A web app cannot."));
+      var ol=el("ol","steps");["Open Settings > your name > iCloud > Passwords and Keychain, and turn Sync on.","Make sure your phone has a passcode and Face ID set up.","Come back and tap Try again."].forEach(function(s){ol.appendChild(el("li",null,s))});b.appendChild(ol);
+      b.appendChild(el("div","warn","If it still does not work, keep using your PIN. It is secure and works on every phone."));
+      var t=el("button","btn block","Try again");t.onclick=function(){close();enableBio()};
+      var k=el("button","btn alt block","Use PIN only");k.onclick=close;
+      b.appendChild(t);b.appendChild(k);
+    });
   }
   function bioUnlock(){
     var id=bioId(),k=bioKeyEl();if(!id||bioBlocked()||(k&&k.classList.contains("scan")))return;
@@ -704,7 +716,7 @@
   /* ---------- wiring ---------- */
   document.querySelectorAll(".tab").forEach(function(t){t.onclick=function(){setFilter(t.dataset.f)}});
   $("addBtn").onclick=function(){openForm()};
-  $("themeBtn").onclick=function(){var r=document.documentElement,n=r.getAttribute("data-theme")==="dark"?"light":"dark";r.setAttribute("data-theme",n);try{localStorage.setItem("wom.theme",n)}catch(e){}};
+  $("themeBtn").onclick=function(){var r=document.documentElement,n=r.getAttribute("data-theme")==="dark"?"light":"dark";r.setAttribute("data-theme",n);try{localStorage.setItem("wom.theme",n)}catch(e){}paintTheme()};
   function stamp(){localStorage.setItem("wom.lastbackup",String(Date.now()));render()}
   function cleanList(a){
     if(a&&!Array.isArray(a)&&Array.isArray(a.debts))a=a.debts;
@@ -733,6 +745,14 @@
     if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){stamp();toast("Backup copied")},function(){prompt("Copy this backup:",txt)})}
     else prompt("Copy this backup:",txt)};
   $("importBtn").onclick=function(){var t=prompt("Paste your backup here:");if(t)restore(t)};
+  function paintTheme(){$("themeLbl").textContent=document.documentElement.getAttribute("data-theme")==="dark"?"Light mode":"Dark mode"}
+  paintTheme();
+  function openSettings(){sheet(function(b){b.appendChild(el("h2",null,"Settings"));b.appendChild($("settingsPanel"))})}
+  function menuClose(){$("menuPanel").hidden=true;$("menuBtn").setAttribute("aria-expanded","false")}
+  $("menuBtn").onclick=function(e){e.stopPropagation();var m=$("menuPanel");m.hidden=!m.hidden;$("menuBtn").setAttribute("aria-expanded",m.hidden?"false":"true")};
+  document.addEventListener("click",function(e){var m=$("menuPanel");if(!m.hidden&&!m.contains(e.target))menuClose()});
+  $("menuPanel").addEventListener("click",menuClose);
+  $("settingsBtn").onclick=openSettings;
   function paintEye(){
     var on='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
     var off='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.6 10.6 0 0 1 12 19C5.6 19 2 12 2 12a18 18 0 0 1 4.1-5M9.9 5.2A9.7 9.7 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-2.2 3.2M1 1l22 22"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/></svg>';
