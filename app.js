@@ -89,7 +89,7 @@
       if(animate)li.style.animationDelay=(i*55)+"ms";
       var top=el("div","top-row");
       top.appendChild(avatar(d.name));
-      var w=el("div","who");w.appendChild(el("b",null,d.name));w.appendChild(el("span",null,d.note||(isOpen?"Tap to view or edit":"Paid in full")));
+      var w=el("div","who");w.appendChild(el("b",null,d.name));w.appendChild(el("span",null,(d.ack?"✓ Signed · ":"")+(d.note||(isOpen?"Tap to view or edit":"Paid in full"))));
       top.appendChild(w);
       var am=el("div","amt");am.appendChild(el("b",null,isOpen?naira(bal(d)):naira(d.amount)));
       if(part)am.appendChild(el("small",null,"of "+naira(d.amount)));
@@ -192,6 +192,7 @@
         row.appendChild(pi2);row.appendChild(pb);b.appendChild(row);
         var mp=el("button","btn alt block","Mark as fully paid");mp.onclick=function(){if(confirm("Mark as fully paid?")){markPaid(d);close();toast("Moved to Archive")}};b.appendChild(mp);
       }
+      proofBlock(b,d);
       if(d.payments.length){
         b.appendChild(el("label",null,"Payments received"));
         var ul=el("ul","hist");d.payments.forEach(function(p,i){var li=el("li");li.appendChild(el("span",null,fmtDate(p.date)));var r=el("span","pr");r.appendChild(el("b",null,naira(p.amt)));var x=el("button","rm","Remove");x.onclick=function(){if(confirm("Remove this payment of "+naira(p.amt)+"?")){d.payments.splice(i,1);save();render();openDetail(id);toast("Payment removed")}};r.appendChild(x);li.appendChild(r);ul.appendChild(li)});b.appendChild(ul);
@@ -430,6 +431,247 @@
   $("installBtn").onclick=openInstall;
   $("installBanner").onclick=openInstall;
 
+  /* ---------- acknowledgment of debt ---------- */
+  var ME_KEY="wom.me";
+  var PAPER_CSS=".paper{background:#fff;color:#111;font:14px/1.55 Georgia,'Times New Roman',serif;padding:26px 22px;max-width:760px;margin:0 auto}.paper h1{font-size:19px;text-align:center;margin:0 0 4px;letter-spacing:.02em}.paper .ref{text-align:center;color:#555;font-size:12px;margin-bottom:16px}.paper .parties{width:100%;border-collapse:collapse;margin:10px 0 14px;font-size:13px}.paper .parties td,.paper .parties th{border:1px solid #bbb;padding:7px 9px;vertical-align:top;text-align:left}.paper .parties th{width:96px;background:#f3f3f3}.paper ol{padding-left:20px;margin:8px 0}.paper li{margin:8px 0}.paper li b{display:block}.paper .sig{display:flex;gap:18px;flex-wrap:wrap;margin-top:20px}.paper .sigbox{flex:1;min-width:190px;border-top:1px solid #333;padding-top:6px}.paper .sigsvg{width:200px;height:93px;display:block}.paper .wit{min-height:93px;padding-top:60px}.paper .fine{font-size:11px;color:#555;margin-top:16px;border-top:1px solid #ccc;padding-top:8px;word-break:break-all}.paper .disc{font-size:11px;color:#444;margin-top:10px}@media print{body>*:not(#docView){display:none!important}#docView{position:static!important;overflow:visible!important;background:#fff!important}#docView .dbar{display:none!important}}";
+  function injectPaperCss(){var s=document.createElement("style");s.textContent=PAPER_CSS;document.head.appendChild(s)}
+  function getMe(){try{return JSON.parse(localStorage.getItem(ME_KEY))}catch(e){return null}}
+  function meOk(){var m=getMe();return !!(m&&m.n&&m.p&&m.a)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[ch]})}
+  function stampText(ts){return new Date(ts).toLocaleString("en-GB",{day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"})}
+  function words(n){
+    n=Math.round(n);if(n<=0)return "zero";
+    var o=["","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"],t=["","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"];
+    function u(x){var s="";if(x>=100){s+=o[Math.floor(x/100)]+" hundred";x%=100;if(x)s+=" and "}
+      if(x>=20){s+=t[Math.floor(x/10)];if(x%10)s+="-"+o[x%10]}else if(x>0)s+=o[x];return s}
+    var parts=[];[[1e12,"trillion"],[1e9,"billion"],[1e6,"million"],[1e3,"thousand"]].forEach(function(p){if(n>=p[0]){parts.push(u(Math.floor(n/p[0]))+" "+p[1]);n%=p[0]}});
+    if(n>0)parts.push((parts.length&&n<100?"and ":"")+u(n));
+    return parts.join(", ");
+  }
+  function newId(){var a=new Uint8Array(5),s="";crypto.getRandomValues(a);for(var i=0;i<a.length;i++)s+=ALPHA[a[i]%ALPHA.length];return "WOM-"+s}
+  function b64u(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+  function unb64u(s){s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return decodeURIComponent(escape(atob(s)))}
+  function sha(s){if(window.crypto&&crypto.subtle&&window.TextEncoder)return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)).then(toHex);return Promise.resolve("unavailable")}
+  function hashList(r){return JSON.stringify(["A1",r.id,r.ts,r.c.n,r.c.p,r.c.a,r.d.name,r.d.phone,r.d.address,r.d.work||"",r.d.gn||"",r.d.gp||"",r.d.wit||"",r.d.plan||"",r.t.amount,r.t.orig,r.t.paid,r.t.date||"",r.t.payBy||"",r.t.purpose||"",r.consent,r.sig])}
+  function packAck(r){return "ACK1."+b64u(JSON.stringify([r.id,r.ts,r.c.n,r.c.p,r.c.a,r.d.name,r.d.phone,r.d.address,r.d.work||"",r.d.gn||"",r.d.gp||"",r.d.wit||"",r.d.plan||"",r.t.amount,r.t.orig,r.t.paid,r.t.date||"",r.t.payBy||"",r.t.purpose||"",r.consent,r.sig,r.hash]))}
+  function unpackAck(code){
+    var m=/ACK1\.([A-Za-z0-9_\-]+)/.exec(code);if(!m)throw new Error("no code");var a=JSON.parse(unb64u(m[1]));
+    return {v:1,id:a[0],ts:a[1],c:{n:a[2],p:a[3],a:a[4]},d:{name:a[5],phone:a[6],address:a[7],work:a[8],gn:a[9],gp:a[10],wit:a[11],plan:a[12]},t:{amount:a[13],orig:a[14],paid:a[15],date:a[16],payBy:a[17],purpose:a[18]},consent:a[19],sig:a[20],hash:a[21]};
+  }
+
+  /* the terms: one source of truth for the form, the document and the file */
+  function clauses(r){
+    var c=r.c,d=r.d,t=r.t,cn=c.n||"the Creditor",amt=naira(t.amount);
+    var basis=t.paid>0?", being the balance outstanding after part-payments totalling "+naira(t.paid)+" on an original sum of "+naira(t.orig):"";
+    var what=t.purpose?" for "+t.purpose:" for money, goods or services supplied to me on credit";
+    return [
+      ["Acknowledgment of debt","I, "+d.name+", acknowledge and confirm that I owe "+cn+" the sum of "+amt+" ("+words(t.amount)+" naira only)"+basis+what+(t.date?", supplied on or about "+fmtDate(t.date):"")+" (the \"Debt\"). The Debt is due and owing, and I do not dispute it."],
+      ["Promise to pay","I promise to pay the Debt in full on or before "+(t.payBy?fmtDate(t.payBy):"the date agreed with the Creditor")+(d.plan?", in the following manner: "+d.plan:"")+"."],
+      ["Default","If I fail to pay the Debt, or any part of it, on the date it is due, the whole unpaid balance becomes due and payable immediately, without any further notice to me."],
+      ["Legal action on default","If I default, I agree that "+cn+" may take lawful steps to recover the Debt, including sending a written demand and starting court proceedings against me. I agree that this document may be filed and relied on in any such proceedings, including under the undefended list or summary judgment procedure, as my written admission of the Debt."],
+      ["Evidence","I agree that this document, my details and my signature, whether on paper or in electronic form, are my own admission and may be produced as evidence in any court, tribunal, mediation or settlement process. I confirm that I signed it myself on the date and time shown, and that my electronic signature is valid."],
+      ["Intention to be bound","I understand that this document is intended to create legal obligations that bind me. I have had the opportunity to read it fully and to seek independent legal advice before signing. I am signing freely, without pressure, threat or inducement."],
+      ["Costs and interest","If court proceedings become necessary, I agree to pay the reasonable costs of recovery and any interest that the court awards against me."],
+      ["Part-payments and delay","Any part-payment I make will be credited against the Debt and does not cancel or waive the rest. Any delay or kindness shown by "+cn+" does not waive its rights."],
+      ["Courts and law","This document is governed by the laws of the Federal Republic of Nigeria. I agree that any court of competent jurisdiction in Nigeria may hear any dispute about it."],
+      ["Contact and notices","I agree that "+cn+" may contact me about the Debt by phone call, SMS, WhatsApp, email or at the address I have given, and that a notice sent to those details is validly given to me. I will tell "+cn+" promptly if any of them change."],
+      ["Personal data","I consent to "+cn+" recording and using the details in this document only to keep a record of the Debt, to contact me about it, and for lawful recovery, including sharing them with a lawyer or a court for that purpose, in line with the Nigeria Data Protection Act 2023. My details will not be published. I may ask "+cn+" to correct my details, and withdrawing consent does not cancel the Debt."],
+      ["Contact person (guarantor or next of kin)","Any person I name in this document as a guarantor or next of kin is named for contact purposes only. That person is not a party to this document and is not liable for the Debt because of it."],
+      ["Accuracy and severability","The details I have given are true. If any part of this document is found to be unenforceable, the rest remains in force."]
+    ];
+  }
+
+  /* signature pad (strokes are stored as small point lists so the signature can be redrawn and fingerprinted) */
+  function sigPad(onchange){
+    var cv=el("canvas","sigcv");cv.width=600;cv.height=280;var ctx=cv.getContext("2d"),strokes=[],cur=null;
+    ctx.lineWidth=6;ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="#13213a";
+    function pos(e){var r=cv.getBoundingClientRect();return [Math.max(0,Math.min(300,Math.round((e.clientX-r.left)/r.width*300))),Math.max(0,Math.min(140,Math.round((e.clientY-r.top)/r.height*140)))]}
+    cv.addEventListener("pointerdown",function(e){e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(x){}var p=pos(e);cur=[p[0],p[1]];strokes.push(cur);ctx.beginPath();ctx.moveTo(p[0]*2,p[1]*2);ctx.lineTo(p[0]*2+.1,p[1]*2);ctx.stroke();ctx.beginPath();ctx.moveTo(p[0]*2,p[1]*2);onchange()});
+    cv.addEventListener("pointermove",function(e){if(!cur)return;e.preventDefault();var p=pos(e),n=cur.length;if(Math.abs(p[0]-cur[n-2])+Math.abs(p[1]-cur[n-1])<3)return;cur.push(p[0],p[1]);ctx.lineTo(p[0]*2,p[1]*2);ctx.stroke();ctx.beginPath();ctx.moveTo(p[0]*2,p[1]*2)});
+    function end(){if(cur){cur=null;onchange()}}
+    cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
+    return {el:cv,strokes:function(){return strokes},ok:function(){var n=0;strokes.forEach(function(s){n+=s.length/2});return n>=10},clear:function(){strokes=[];cur=null;ctx.clearRect(0,0,600,280);onchange()}};
+  }
+  function sigSvg(strokes){
+    var s='<svg class="sigsvg" viewBox="0 0 300 140" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#13213a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">';
+    strokes.forEach(function(st){var d="M"+st[0]+" "+st[1];for(var i=2;i<st.length;i+=2)d+="L"+st[i]+" "+st[i+1];if(st.length===2)d+="l.1 0";s+='<path d="'+d+'"/>'});
+    return s+"</g></svg>";
+  }
+
+  /* the signed document */
+  function docInner(r){
+    var h='<h1>ACKNOWLEDGMENT OF DEBT AND REPAYMENT UNDERTAKING</h1><div class="ref">Reference '+esc(r.id)+' &middot; Signed '+esc(stampText(r.ts))+'</div>';
+    h+='<table class="parties"><tr><th>Creditor</th><td><b>'+esc(r.c.n)+'</b><br>'+esc(r.c.p)+'<br>'+esc(r.c.a)+'</td></tr><tr><th>Debtor</th><td><b>'+esc(r.d.name)+'</b><br>'+esc(r.d.phone)+'<br>'+esc(r.d.address)+(r.d.work?'<br>Workplace or business: '+esc(r.d.work):'')+'</td></tr>'+((r.d.gn||r.d.gp)?'<tr><th>Contact person</th><td>'+esc(r.d.gn)+' '+esc(r.d.gp)+'<br><i>For contact only; not liable.</i></td></tr>':'')+'</table>';
+    h+='<p><b>Amount acknowledged: '+esc(naira(r.t.amount))+'</b> ('+esc(words(r.t.amount))+' naira only)</p><ol>';
+    clauses(r).forEach(function(x){h+='<li><b>'+esc(x[0])+'</b>'+esc(x[1])+'</li>'});
+    h+='</ol><div class="sig"><div class="sigbox">'+sigSvg(r.sig)+'<div>'+esc(r.d.name)+'<br><small>Debtor, signed '+esc(stampText(r.ts))+'</small></div></div>'+(r.d.wit?'<div class="sigbox"><div class="wit">'+esc(r.d.wit)+'</div><small>Witness (if any)</small></div>':'')+'<div class="sigbox"><div class="wit">'+esc(r.c.n)+'</div><small>Creditor</small></div></div>';
+    h+='<div class="fine">Fingerprint (SHA-256) of the signed content: '+esc(r.hash)+'</div><div class="disc">Prepared with the Who Owes Me template tool. It is a self-help document, not legal advice, and Who Owes Me is not a law firm. For large or disputed debts, consult a qualified lawyer.</div>';
+    return h;
+  }
+  function downloadDoc(r){
+    var html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acknowledgment '+esc(r.id)+'</title><style>'+PAPER_CSS+'body{margin:0;background:#eee}</style></head><body><div class="paper">'+docInner(r)+'</div></body></html>';
+    var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([html],{type:"text/html"}));a.download="acknowledgment-"+r.id+".html";document.body.appendChild(a);a.click();a.remove();
+  }
+  function copyText(txt,msg){
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){toast(msg)},function(){prompt("Copy this:",txt)});else prompt("Copy this:",txt);
+  }
+  function sendBack(r){window.open("https://wa.me/"+waNumber(r.c.p)+"?text="+encodeURIComponent("Hello, I have signed the acknowledgment of debt, reference "+r.id+" ("+naira(r.t.amount)+"). Please paste this code into Who Owes Me to import it:\n\n"+packAck(r)),"_blank")}
+  function showDoc(r,role,d){
+    var v=$("docView");v.innerHTML="";v.hidden=false;v.scrollTop=0;
+    var bar=el("div","dbar");
+    var cl=el("button","dbtn","Close");cl.onclick=function(){v.hidden=true};
+    var pr=el("button","dbtn gold","Save / Print PDF");pr.onclick=function(){window.print()};
+    var dl=el("button","dbtn","Download file");dl.onclick=function(){downloadDoc(r)};
+    bar.appendChild(cl);bar.appendChild(pr);bar.appendChild(dl);
+    if(role==="creditor"&&d&&d.phone){var w=el("button","dbtn wa","Send copy on WhatsApp");w.onclick=function(){window.open("https://wa.me/"+waNumber(d.phone)+"?text="+encodeURIComponent("Hello "+r.d.name+", here is your signed acknowledgment of debt, reference "+r.id+", for "+naira(r.t.amount)+". Please keep it safe."),"_blank")};bar.appendChild(w)}
+    if(role==="debtor"){var sb=el("button","dbtn wa","Send to "+(r.c.n||"creditor")+" on WhatsApp");sb.onclick=function(){sendBack(r)};bar.appendChild(sb);var cc=el("button","dbtn","Copy code");cc.onclick=function(){copyText(packAck(r),"Code copied")};bar.appendChild(cc)}
+    v.appendChild(bar);var p=el("div","paper");p.innerHTML=docInner(r);v.appendChild(p);
+  }
+
+  /* the form the debtor fills in and signs */
+  function chk(parent,text){var l=el("label","chk"),i=el("input");i.type="checkbox";l.appendChild(i);l.appendChild(el("span",null,text));parent.appendChild(l);return i}
+  function openAckScreen(m,mode,onSign){
+    var s=$("ackScreen");s.innerHTML="";s.hidden=false;s.scrollTop=0;
+    var w=el("div","ackwrap");
+    var head=el("div","ackhead");
+    if(mode==="person"){var x=el("button","dbtn","Cancel");x.onclick=function(){if(confirm("Cancel this acknowledgment? Nothing will be saved.")){s.hidden=true}};head.appendChild(x)}
+    head.appendChild(el("b",null,"Acknowledgment of Debt"));w.appendChild(head);
+    var card=el("div","ackcard");
+    card.appendChild(el("small",null,mode==="person"?"Hand this phone to the person who owes the money":(m.c.n||"The creditor")+" asks you to confirm this debt"));
+    card.appendChild(el("b",null,naira(m.t.amount)));
+    card.appendChild(el("span",null,words(m.t.amount)+" naira only"));
+    card.appendChild(el("p",null,"Owed to "+(m.c.n||"-")+(m.t.purpose?" · "+m.t.purpose:"")));
+    w.appendChild(card);
+    w.appendChild(el("p","sub","Please read everything, fill in your own details and sign. This is a legal document. Take your time, and ask for advice from a lawyer if you want to."));
+    var f=el("div","ackform");
+    var fn=field(f,"Your full name *","text",m.d0.name),ph=field(f,"Your phone number *","tel",m.d0.phone),ad=field(f,"Your home address *","area","","House number, street, town, state"),wk=field(f,"Workplace or business (optional)","text","");
+    var gn=field(f,"Contact person: name (optional)","text","","A relative or friend we can reach"),gp=field(f,"Contact person: phone (optional)","tel","");
+    var pb=field(f,"I will pay in full by *","date",m.t.due),pl=field(f,"How I will pay, e.g. instalments (optional)","area","");
+    var wt=field(f,"Witness name (optional)","text","");
+    w.appendChild(f);
+    var preview=function(){return {c:m.c,d:{name:fn.value.trim()||m.d0.name,phone:ph.value,address:ad.value,plan:pl.value.trim()},t:{amount:m.t.amount,orig:m.t.orig,paid:m.t.paid,date:m.t.date,payBy:pb.value,purpose:m.t.purpose}}};
+    w.appendChild(el("h3",null,"The terms you are agreeing to"));
+    var tb=el("div","terms");w.appendChild(tb);
+    function paintTerms(){tb.innerHTML="";var ol=el("ol");clauses(preview()).forEach(function(x){var li=el("li");li.appendChild(el("b",null,x[0]));li.appendChild(document.createTextNode(x[1]));ol.appendChild(li)});tb.appendChild(ol)}
+    paintTerms();
+    var cs=el("div","checks");
+    var c1=chk(cs,"I confirm that my details are true and that I owe the amount above.");
+    var c2=chk(cs,"I have read and agree to all the terms above, including that this document can be used as evidence and that, if I default, the creditor may take the matter to court.");
+    var c3=chk(cs,"I am signing freely, without pressure, threat or inducement.");
+    w.appendChild(cs);
+    w.appendChild(el("h3",null,"Sign with your finger *"));
+    var btn=el("button","btn block","Sign and submit");btn.disabled=true;
+    var note=el("p","sub","Fields marked * are required. Tick all three boxes and sign to continue.");
+    var pad=sigPad(function(){refresh()});
+    var box=el("div","sigbox2");box.appendChild(pad.el);w.appendChild(box);
+    var clr=el("button","btn alt","Clear signature");clr.onclick=function(){pad.clear()};w.appendChild(clr);
+    function refresh(){btn.disabled=!(fn.value.trim()&&ph.value.trim()&&ad.value.trim().length>=6&&pb.value&&c1.checked&&c2.checked&&c3.checked&&pad.ok())}
+    [fn,ph,ad,wk,gn,gp,pb,pl,wt,c1,c2,c3].forEach(function(i){i.addEventListener("input",refresh);i.addEventListener("change",refresh)});
+    [fn,pb,pl,ph,ad].forEach(function(i){i.addEventListener("input",paintTerms)});
+    w.appendChild(note);w.appendChild(btn);
+    btn.onclick=function(){
+      if(btn.disabled)return;btn.disabled=true;
+      var r={v:1,id:m.id,ts:new Date().toISOString(),mode:mode,c:m.c,
+        d:{name:fn.value.trim(),phone:ph.value.trim(),address:ad.value.trim(),work:wk.value.trim(),gn:gn.value.trim(),gp:gp.value.trim(),wit:wt.value.trim(),plan:pl.value.trim()},
+        t:{amount:m.t.amount,orig:m.t.orig,paid:m.t.paid,date:m.t.date,payBy:pb.value,purpose:m.t.purpose},consent:[1,1,1],sig:pad.strokes()};
+      sha(hashList(r)).then(function(hx){r.hash=hx;onSign(r)});
+    };
+    w.appendChild(el("p","fine","Prepared with the Who Owes Me template tool. It is a self-help document, not legal advice, and Who Owes Me is not a law firm."));
+    s.appendChild(w);
+  }
+  function debtorDone(r){
+    var s=$("ackScreen");s.innerHTML="";s.scrollTop=0;
+    var w=el("div","ackwrap done");
+    var tick=el("div","bigtick");tick.innerHTML='<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';w.appendChild(tick);
+    w.appendChild(el("h2",null,"Signed"));
+    w.appendChild(el("p","sub","Thank you. Your acknowledgment (reference "+r.id+") is ready. Now send it back to "+(r.c.n||"the creditor")+" and keep a copy for yourself."));
+    var a=el("button","btn wa block","Send to "+(r.c.n||"creditor")+" on WhatsApp");a.onclick=function(){sendBack(r)};
+    var b=el("button","btn alt block","View and save my copy (PDF)");b.onclick=function(){showDoc(r,"debtor")};
+    var c=el("button","btn alt block","Copy the code");c.onclick=function(){copyText(packAck(r),"Code copied")};
+    w.appendChild(a);w.appendChild(b);w.appendChild(c);s.appendChild(w);confetti();
+  }
+  function debtorBoot(){
+    var q;try{q=new URLSearchParams(location.search).get("ack")}catch(e){q=null}
+    if(!q)return false;
+    try{
+      var a=JSON.parse(unb64u(q));
+      var m={id:a[0],c:{n:a[1],p:a[2],a:a[3]},d0:{name:a[4],phone:a[5]},t:{amount:a[6],orig:a[7],paid:a[8],date:a[9],due:a[10],purpose:a[11]}};
+      document.body.classList.add("debtor");openAckScreen(m,"debtor",debtorDone);return true;
+    }catch(e){return false}
+  }
+
+  /* creditor side */
+  function meForm(then){
+    var me=getMe()||{};
+    sheet(function(b){
+      b.appendChild(el("h2",null,"Your details"));
+      b.appendChild(el("p","sub","These appear on acknowledgments you send, so the debtor knows who they owe. They stay on this phone."));
+      var n=field(b,"Your name or business name","text",me.n,"e.g. Mama Chidi Provisions"),p=field(b,"Your WhatsApp number","tel",me.p,"e.g. 0803 000 0000"),a=field(b,"Your address","area",me.a,"Shop or home address");
+      var s=el("button","btn block","Save");s.onclick=function(){
+        if(!n.value.trim()||!p.value.trim()||a.value.trim().length<4){toast("Fill in all three");return}
+        localStorage.setItem(ME_KEY,JSON.stringify({n:n.value.trim(),p:p.value.trim(),a:a.value.trim()}));close();toast("Saved");if(then)then();
+      };b.appendChild(s);
+    });
+  }
+  function modelFor(d,id){var me=getMe();return {id:id,c:{n:me.n,p:me.p,a:me.a},d0:{name:d.name,phone:d.phone||""},t:{amount:bal(d),orig:d.amount,paid:paidSum(d),date:String(d.created||"").slice(0,10),due:d.due||"",purpose:d.note||""}}}
+  function startAck(d){
+    if(!meOk()){meForm(function(){startAck(d)});return}
+    sheet(function(b){
+      b.appendChild(el("h2",null,"Get a signed acknowledgment"));
+      b.appendChild(el("p","sub","The debtor confirms the debt, agrees to the terms and signs. You get a document you can use as evidence."));
+      var a=el("button","btn block","Sign now, in person");a.onclick=function(){
+        close();openAckScreen(modelFor(d,newId()),"person",function(r){d.ack=r;delete d.ackReq;save();render();$("ackScreen").hidden=true;toast("Signed and saved");showDoc(r,"creditor",d)});
+      };
+      var l=el("button","btn alt block","Send a link to sign remotely");l.onclick=function(){sendLink(d)};
+      b.appendChild(a);b.appendChild(l);
+    });
+  }
+  function sendLink(d){
+    var id=newId(),m=modelFor(d,id);d.ackReq={id:id,ts:new Date().toISOString()};save();
+    var payload=b64u(JSON.stringify([id,m.c.n,m.c.p,m.c.a,m.d0.name,m.d0.phone,m.t.amount,m.t.orig,m.t.paid,m.t.date,m.t.due,m.t.purpose]));
+    var link=location.href.split("#")[0].split("?")[0]+"?ack="+payload;
+    var msg="Hello "+d.name+", please confirm the "+naira(bal(d))+" you owe "+m.c.n+". Open this link, fill in your details and sign. It takes about two minutes, and you will get a copy of the signed document:\n\n"+link;
+    sheet(function(b){
+      b.appendChild(el("h2",null,"Send the link"));
+      b.appendChild(el("p","sub","The debtor opens it on their phone, signs, then sends a code back to you on WhatsApp. Open this record again and tap Import signed code."));
+      var ta=el("textarea");ta.rows=4;ta.readOnly=true;ta.value=msg;ta.id="linkBox";b.appendChild(ta);
+      var w=el("button","btn wa block","Send on WhatsApp");w.onclick=function(){window.open("https://wa.me/"+waNumber(d.phone)+"?text="+encodeURIComponent(msg),"_blank")};
+      var c=el("button","btn alt block","Copy message");c.onclick=function(){copyText(msg,"Copied")};
+      var x=el("button","btn alt block","Done");x.onclick=function(){render();close()};
+      b.appendChild(w);b.appendChild(c);b.appendChild(x);
+    });
+  }
+  function importAck(d){
+    var t=prompt("Paste the signed code the debtor sent you:");if(!t)return;
+    var r;try{r=unpackAck(t)}catch(e){toast("That is not a valid code");return}
+    if(d.ackReq&&r.id!==d.ackReq.id){toast("This code is for a different request");return}
+    sha(hashList(r)).then(function(hx){
+      if(hx!==r.hash){toast("This code was changed or is damaged");return}
+      d.ack=r;delete d.ackReq;save();render();close();toast("Signed acknowledgment saved");showDoc(r,"creditor",d);
+    });
+  }
+  function proofBlock(b,d){
+    b.appendChild(el("label",null,"Proof of debt"));
+    if(d.ack){
+      var p=el("div","person");p.appendChild(el("b",null,"✓ Signed acknowledgment"));p.appendChild(document.createTextNode(" · "+d.ack.id+" · "+stampText(d.ack.ts)));b.appendChild(p);
+      var v=el("button","btn alt block","View document");v.onclick=function(){showDoc(d.ack,"creditor",d)};b.appendChild(v);
+    }else if(bal(d)>0){
+      var g=el("button","btn alt block","Get a signed acknowledgment");g.onclick=function(){startAck(d)};b.appendChild(g);
+      if(d.ackReq){var im=el("button","btn alt block","Import signed code (waiting for "+d.name+")");im.onclick=function(){importAck(d)};b.appendChild(im)}
+    }else b.appendChild(el("p","sub","No acknowledgment was signed for this record."));
+  }
+  function openUse(){
+    sheet(function(b){
+      b.appendChild(el("h2",null,"Use it responsibly"));
+      b.appendChild(el("p","sub","Who Owes Me helps you keep honest records and ask politely. Please keep to these."));
+      var ul=el("ul","steps");
+      ["Record only real debts, and only with the person's knowledge.","Remind only the person who owes you. Do not message their family, friends or employer to pressure them.","Stay polite. Never insult or threaten anyone, and never call a person a thief or a fraudster.","Never post debtor names, photos or amounts publicly, such as on WhatsApp status or social media.","Do not visit a home or workplace to intimidate anyone.","If a debt stays unpaid, use lawful steps: a written demand, then a lawyer or the courts.","Collect only the details you need, and keep your phone protected with the PIN.","This app is a record-keeping tool. It is not legal advice, and it is not a law firm."].forEach(function(s){ul.appendChild(el("li",null,s))});
+      b.appendChild(ul);var c=el("button","btn block","I understand");c.onclick=close;b.appendChild(c);
+    });
+  }
+  $("meBtn").onclick=function(){meForm()};
+  $("useBtn").onclick=openUse;
+
   /* ---------- wiring ---------- */
   document.querySelectorAll(".tab").forEach(function(t){t.onclick=function(){setFilter(t.dataset.f)}});
   $("addBtn").onclick=function(){openForm()};
@@ -466,7 +708,8 @@
   $("q").oninput=function(){query=this.value;animate=false;render()};
   $("sortBtn").onclick=function(){var k=Object.keys(SORTS);sortBy=k[(k.indexOf(sortBy)+1)%k.length];animate=true;render()};
 
-  load();bioCheck();
-  if(getPin())unlockFlow();else setupPin();
+  injectPaperCss();
+  if(!debtorBoot()){load();bioCheck();
+  if(getPin())unlockFlow();else setupPin();}
   if("serviceWorker"in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
 })();
