@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Who Owes Me">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>(function(){try{var t=localStorage.getItem("wom.theme");if(!t){var h=new Date().getHours();t=(h>=6&&h<18)?"light":"dark"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})();</script>
-<link rel="stylesheet" href="app.css?v=8">
+<link rel="stylesheet" href="app.css?v=9">
 </head>
 <body class="locked">
 
@@ -43,7 +43,7 @@
 
 <main>
   <section class="summary" aria-live="polite">
-    <small class="lbl">Total owed to you</small>
+    <div class="lblrow"><small class="lbl">Total owed to you</small><button class="eye" id="eyeBtn" aria-label="Hide or show amounts"></button></div>
     <b id="total" class="total">&#8358;0</b>
     <div class="stats">
       <div class="stat"><b id="people">0</b><small>people</small></div>
@@ -97,6 +97,7 @@
 <div class="overlay" id="overlay" hidden>
   <div class="sheet" role="dialog" aria-modal="true">
     <div class="grab"></div>
+    <button class="sx" id="sheetX" aria-label="Close">&#10005;</button>
     <div id="sheetBody"></div>
   </div>
 </div>
@@ -104,6 +105,6 @@
 <div id="docView" class="docview" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

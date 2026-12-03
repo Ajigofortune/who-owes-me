@@ -1,5 +1,5 @@
 (function(){
-  var KEY="whoowesme.v1", PINKEY="wom.pin", debts=[], filter="open", animate=true, shownTotal=0, unlocked=false, hiddenAt=0, query="", sortBy="due", toastT=null;
+  var KEY="whoowesme.v1", PINKEY="wom.pin", debts=[], filter="open", animate=true, shownTotal=0, unlocked=false, hiddenAt=0, query="", sortBy="due", toastT=null, hideAmt=(function(){try{return localStorage.getItem("wom.hide")==="1"}catch(e){return false}})();
   var $=function(id){return document.getElementById(id)};
   var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -38,7 +38,7 @@
 
   /* ---------- effects ---------- */
   function countUp(to){
-    var box=$("total"),from=shownTotal;shownTotal=to;
+    var box=$("total"),from=shownTotal;shownTotal=to;if(hideAmt){box.textContent="₦ ••••••";return}
     if(reduce||from===to){box.textContent=naira(to);return}
     var t0=null;function step(t){if(!t0)t0=t;var p=Math.min(1,(t-t0)/650),e=1-Math.pow(1-p,3);box.textContent=naira(from+(to-from)*e);if(p<1)requestAnimationFrame(step)}
     requestAnimationFrame(step);
@@ -62,7 +62,7 @@
     $("people").textContent=open.length;
     var late=debts.filter(isLate).length, soon=debts.filter(isSoon).length;
     $("overdue").textContent=late;
-    $("collMonth").textContent=naira(collectedThisMonth());
+    $("collMonth").textContent=hideAmt?"₦ ••••":naira(collectedThisMonth());
     var al=$("alert");
     if(late||soon){al.hidden=false;al.className="alert "+(late?"hot":"warm");
       al.textContent=(late?"⚠ "+late+" overdue":"")+(late&&soon?"  ·  ":"")+(soon?"⏰ "+soon+" due this week":"");
@@ -98,7 +98,7 @@
       var bot=el("div","bot-row");bot.appendChild(el("span","pill "+st.cls,isOpen?st.txt:"Paid "+fmtDate(lastPay(d)||d.due||new Date().toISOString().slice(0,10))));
       if(isOpen){
         var p=el("button","mini-btn","Paid");p.onclick=function(e){e.stopPropagation();if(confirm("Mark "+d.name+" as fully paid ("+naira(bal(d))+")?")){markPaid(d);toast("Moved to Archive")}};
-        var r=el("button","mini-btn wa","Remind");r.onclick=function(e){e.stopPropagation();remind(d,message(d,isLate(d)?"firm":"gentle"))};
+        var r=el("button","mini-btn wa","Remind");r.onclick=function(e){e.stopPropagation();remind(d,message(d,toneFor(d)))};
         bot.appendChild(p);bot.appendChild(r);
       }else{
         var u=el("button","mini-btn","Reopen");u.onclick=function(e){e.stopPropagation();if(confirm("Reopen this record? The last payment will be removed.")){d.payments.pop();save();render();toast("Reopened")}};
@@ -118,6 +118,7 @@
   /* ---------- sheets ---------- */
   function sheet(build){var b=$("sheetBody");b.innerHTML="";build(b);$("overlay").hidden=false}
   function close(){$("overlay").hidden=true}
+  $("sheetX").onclick=close;document.querySelector(".grab").onclick=close;
   $("overlay").addEventListener("click",function(e){if(e.target===$("overlay"))close()});
   function field(parent,label,type,val,ph){
     parent.appendChild(el("label",null,label));
@@ -144,10 +145,14 @@
       b.appendChild(s);
     });
   }
+  function lateDays(d){return isLate(d)?-daysTo(d):0}
+  function toneFor(d){var n=lateDays(d);return n>14?"final":n>0?"firm":"gentle"}
   function message(d,tone){
-    var what=d.note?" for "+d.note:"",amt=naira(bal(d));
-    if(tone==="firm")return "Good day "+d.name+". This is a reminder that "+amt+what+" is still outstanding"+(d.due?" and was due on "+fmtDate(d.due):"")+". Please settle it today and send me the confirmation. Thank you.";
-    return "Hello "+d.name+", hope you are doing well. Just a friendly reminder about the "+amt+" balance"+what+(d.due?" (due "+fmtDate(d.due)+")":"")+". Please let me know when you can settle it. Thank you!";
+    var what=d.note?" for "+d.note:"",amt=naira(bal(d)),me=getMe(),sign=me&&me.n?"\n\n"+me.n:"",n=lateDays(d);
+    var due=d.due?fmtDate(d.due):"";
+    if(tone==="final")return "FINAL NOTICE.\n\n"+d.name+", your debt of "+amt+what+(due?" was due on "+due+" and is now "+n+" days overdue":" is overdue")+". Despite my earlier reminders, it is still unpaid.\n\nYou must pay the full amount within 48 hours of this message and send me proof of payment. If you do not, I will begin lawful recovery without further notice: a formal demand through a lawyer, then court proceedings, relying on all my records of this debt"+(d.ack?" and on the acknowledgment you signed (reference "+d.ack.id+")":"")+". You may also be made to pay the costs of recovery.\n\nPay today and this ends here."+sign;
+    if(tone==="firm")return "Good day "+d.name+".\n\nThis is a serious reminder. Your debt of "+amt+what+(due?" was due on "+due+(n?" and is "+n+" day"+(n===1?"":"s")+" overdue":""):" is outstanding")+".\n\nI expect full payment within 3 days. If I do not hear from you today with a firm payment date, I will have to take the next steps to recover it. Please do the right thing and settle it now."+sign;
+    return "Hello "+d.name+", hope you are doing well. Just a friendly reminder about the "+amt+" balance"+what+(due?" (due "+due+")":"")+". Please let me know when you can settle it. Thank you!"+sign;
   }
   function remind(d,text){window.open("https://wa.me/"+waNumber(d.phone)+"?text="+encodeURIComponent(text),"_blank")}
   function addToCalendar(d){
@@ -175,12 +180,11 @@
       if(d.payments.length&&bal(d)>0){var pg=el("div","prog"),pi=el("i");pi.style.width=Math.min(100,Math.round(paidSum(d)/d.amount*100))+"%";pg.appendChild(pi);b.appendChild(pg)}
       if(bal(d)>0){
         b.appendChild(el("label",null,"Message to send (you can edit it)"));
-        var tone=isLate(d)?"firm":"gentle";
-        var seg=el("div","seg"),g1=el("button",tone==="gentle"?"on":"","Friendly"),g2=el("button",tone==="firm"?"on":"","Firm");
-        var ta=el("textarea");ta.rows=4;ta.value=message(d,tone);
-        g1.onclick=function(){g1.className="on";g2.className="";ta.value=message(d,"gentle")};
-        g2.onclick=function(){g2.className="on";g1.className="";ta.value=message(d,"firm")};
-        seg.appendChild(g1);seg.appendChild(g2);b.appendChild(seg);b.appendChild(ta);
+        var tone=toneFor(d),seg=el("div","seg"),ta=el("textarea"),btns={};ta.rows=7;ta.value=message(d,tone);
+        [["gentle","Friendly"],["firm","Firm"],["final","Final notice"]].forEach(function(x){
+          var bt=el("button",tone===x[0]?"on":"",x[1]);btns[x[0]]=bt;
+          bt.onclick=function(){Object.keys(btns).forEach(function(k){btns[k].className=k===x[0]?"on":""});ta.value=message(d,x[0])};seg.appendChild(bt)});
+        b.appendChild(seg);b.appendChild(ta);
         var g=el("button","btn wa block","Send on WhatsApp");g.onclick=function(){remind(d,ta.value)};b.appendChild(g);
         var cal=el("button","btn alt block","Remind ME on my phone calendar");cal.onclick=function(){addToCalendar(d)};b.appendChild(cal);
         b.appendChild(el("label",null,"Record a payment (₦)"));
@@ -188,7 +192,7 @@
         var pb=el("button","btn","Add");pb.onclick=function(){
           var v=parseFloat(pi2.value);if(!(v>0)){toast("Enter the amount received");return}
           var wasOpen=bal(d)>0;d.payments.push({amt:Math.min(v,bal(d)),date:new Date().toISOString().slice(0,10)});save();render();
-          if(wasOpen&&bal(d)===0){confetti();close();toast("Fully paid! Moved to Archive")}else{openDetail(id);toast("Payment recorded")}};
+          if(wasOpen&&bal(d)===0){confetti();close();toast("Fully paid! Moved to Archive")}else{close();toast("Payment recorded · "+naira(bal(d))+" left")}};
         row.appendChild(pi2);row.appendChild(pb);b.appendChild(row);
         var mp=el("button","btn alt block","Mark as fully paid");mp.onclick=function(){if(confirm("Mark as fully paid?")){markPaid(d);close();toast("Moved to Archive")}};b.appendChild(mp);
       }
@@ -704,6 +708,13 @@
     if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){stamp();toast("Backup copied")},function(){prompt("Copy this backup:",txt)})}
     else prompt("Copy this backup:",txt)};
   $("importBtn").onclick=function(){var t=prompt("Paste your backup here:");if(t)restore(t)};
+  function paintEye(){
+    var on='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    var off='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.6 10.6 0 0 1 12 19C5.6 19 2 12 2 12a18 18 0 0 1 4.1-5M9.9 5.2A9.7 9.7 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-2.2 3.2M1 1l22 22"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/></svg>';
+    $("eyeBtn").innerHTML=hideAmt?off:on;
+  }
+  $("eyeBtn").onclick=function(){hideAmt=!hideAmt;try{localStorage.setItem("wom.hide",hideAmt?"1":"0")}catch(e){}paintEye();shownTotal=-1;render()};
+  paintEye();
   $("insBtn").onclick=openInsights;
   $("q").oninput=function(){query=this.value;animate=false;render()};
   $("sortBtn").onclick=function(){var k=Object.keys(SORTS);sortBy=k[(k.indexOf(sortBy)+1)%k.length];animate=true;render()};

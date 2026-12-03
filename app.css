@@ -112,7 +112,7 @@ main{max-width:620px;margin:-62px auto 0;padding:0 16px;position:relative;z-inde
 .grab{width:42px;height:5px;border-radius:9px;background:var(--line);margin:4px auto 16px}
 .sheet h2{margin:0 0 4px;font-size:24px;font-weight:700;letter-spacing:-.02em}.sheet .sub{color:var(--muted);margin:0 0 14px;font-size:14px}
 label{display:block;font-weight:650;font-size:13px;margin:14px 0 6px;color:var(--muted)}
-input,textarea{width:100%;padding:13px 15px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:16px inherit;font-family:inherit;transition:box-shadow .2s,border-color .2s}
+input,textarea{width:100%;padding:13px 15px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;font-family:inherit;transition:box-shadow .2s,border-color .2s}
 input:focus,textarea:focus{outline:0;border-color:var(--gold);box-shadow:0 0 0 4px rgba(224,174,74,.22)}
 .btn{border:0;border-radius:999px;padding:14px 20px;font-size:15px;font-weight:700;background:var(--btn);color:var(--btnink);cursor:pointer;display:inline-block;text-align:center}
 .btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
@@ -198,3 +198,10 @@ body.debtor .top,body.debtor main,body.debtor .fab{display:none}
 .dbtn.gold{background:#e0ae4a;border-color:#e0ae4a}.dbtn.wa{background:#1fa855;border-color:#1fa855;color:#fff}
 .ackhead .dbtn{background:var(--card);color:var(--ink);border-color:var(--line)}
 .docview .paper{margin:8px auto 40px;box-shadow:0 10px 30px -10px rgba(0,0,0,.3)}
+
+input,textarea,select{font-size:16px!important}
+.sx{position:sticky;top:6px;display:block;margin:-6px 0 -34px auto;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15px;cursor:pointer;z-index:3}
+.sheet h2{padding-right:44px}
+.lblrow{display:flex;align-items:center;justify-content:space-between}
+.eye{border:0;background:var(--bg);color:var(--muted);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+.seg button{font-size:12.5px}
