@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Who Owes Me">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>(function(){try{var t=localStorage.getItem("wom.theme");if(!t){var h=new Date().getHours();t=(h>=6&&h<18)?"light":"dark"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})();</script>
-<link rel="stylesheet" href="app.css?v=11">
+<link rel="stylesheet" href="app.css?v=12">
 </head>
 <body class="locked">
 
@@ -90,13 +90,13 @@
 <div id="settingsPanel">
   <p class="sintro">Your records live only in this app, on this phone. The PIN keeps other people out. Save a backup file now and then and keep it somewhere safe.</p>
   <h3 class="sh">Security</h3>
-  <div class="slist"><button class="srow" id="lockNow"><span>Lock now</span><i>&#8250;</i></button><button class="srow" id="changePin"><span>Change PIN</span><i>&#8250;</i></button><button class="srow" id="recBtn"><span>Recovery code</span><i>&#8250;</i></button><button class="srow" id="bioToggle" hidden><span>Face ID / fingerprint unlock</span><i>&#8250;</i></button></div>
+  <div class="slist"><button class="srow" id="lockNow"><span>Lock now</span><i>&#8250;</i></button><button class="srow" id="changePin"><span>Change PIN</span><i>&#8250;</i></button><button class="srow" id="recBtn"><span>Recovery code</span><i>&#8250;</i></button><button class="srow" id="bioToggle"><span>Face ID / fingerprint unlock</span><i>&#8250;</i></button></div>
   <h3 class="sh">Agreements</h3>
   <div class="slist"><button class="srow" id="meBtn"><span>My details (the creditor)</span><i>&#8250;</i></button></div>
   <h3 class="sh">Backup and data</h3>
   <div class="slist"><button class="srow" id="fileOut"><span>Save backup file</span><i>&#8250;</i></button><button class="srow" id="fileInBtn"><span>Restore from file</span><i>&#8250;</i></button><button class="srow" id="exportBtn"><span>Copy backup as text</span><i>&#8250;</i></button><button class="srow" id="importBtn"><span>Paste text backup</span><i>&#8250;</i></button></div>
   <h3 class="sh">Help</h3>
-  <div class="slist"><button class="srow" id="installBtn"><span>How to install this app</span><i>&#8250;</i></button><button class="srow" id="useBtn"><span>Responsible use</span><i>&#8250;</i></button></div>
+  <div class="slist"><button class="srow" id="howBtn"><span>How to use this app</span><i>&#8250;</i></button><button class="srow" id="tourBtn"><span>Show the tour again</span><i>&#8250;</i></button><button class="srow" id="installBtn"><span>How to install this app</span><i>&#8250;</i></button><button class="srow" id="useBtn"><span>Responsible use</span><i>&#8250;</i></button></div>
   <input type="file" id="fileIn" accept=".json,application/json,text/plain" hidden>
 </div>
 </div>
@@ -111,6 +111,6 @@
 <div id="docView" class="docview" hidden></div>
 <div id="confetti" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

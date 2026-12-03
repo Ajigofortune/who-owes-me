@@ -118,7 +118,7 @@
   /* ---------- sheets ---------- */
   function park(){var sp=$("settingsPanel");if(sp.parentNode!==$("parking"))$("parking").appendChild(sp)}
   function sheet(build){var b=$("sheetBody");park();b.innerHTML="";build(b);$("overlay").hidden=false}
-  function close(){$("overlay").hidden=true}
+  function close(){$("overlay").hidden=true;setTimeout(maybeHomeTour,400)}
   $("sheetX").onclick=close;document.querySelector(".grab").onclick=close;
   $("overlay").addEventListener("click",function(e){if(e.target===$("overlay"))close()});
   function field(parent,label,type,val,ph){
@@ -177,7 +177,7 @@
       var hw=el("div");hw.appendChild(el("h2",null,d.name));
       hw.appendChild(el("p","sub",(bal(d)>0?naira(bal(d))+" left of "+naira(d.amount):"Fully paid ("+naira(d.amount)+")")+(d.note?" · "+d.note:"")));
       head.appendChild(hw);b.appendChild(head);
-      var eb=el("button","btn alt block","✎  Edit name, amount, date or note");eb.onclick=function(){openForm(d)};b.appendChild(eb);proofBlock(b,d);
+      var eb=el("button","btn alt block edit-btn","✎  Edit name, amount, date or note");eb.onclick=function(){openForm(d)};b.appendChild(eb);proofBlock(b,d);
       if(d.payments.length&&bal(d)>0){var pg=el("div","prog"),pi=el("i");pi.style.width=Math.min(100,Math.round(paidSum(d)/d.amount*100))+"%";pg.appendChild(pi);b.appendChild(pg)}
       if(bal(d)>0){
         b.appendChild(el("label",null,"Message to send (you can edit it)"));
@@ -214,6 +214,7 @@
       var x=el("button","btn danger","Delete");x.onclick=function(){if(confirm("Delete this record? You can undo right after.")){deleteDebt(d)}};
       r.appendChild(e);r.appendChild(x);b.appendChild(r);
     });
+    setTimeout(function(){tourOnce("detail",[{sel:".edit-btn",t:"Edit",d:"Change the name, amount, date or note here. A wrong payment can be removed further down."},{sel:".proof",t:"Agreement",d:"Ask the debtor to read the terms, tick the boxes and sign. It gives you proof if they do not pay."},{sel:".sheet .seg",t:"Send a reminder",d:"Pick Friendly, Firm or Final notice. You can change the message before you send it on WhatsApp."},{sel:".sheet .pay",t:"Part-payment",d:"Type the amount they paid and tap Add. The record updates and the green bar grows."}])},550);
   }
   function openInsights(){
     var paid=debts.filter(function(d){return bal(d)===0}),open=debts.filter(function(d){return bal(d)>0});
@@ -265,7 +266,7 @@
     return new Promise(function(res){pinResolve=res});
   }
   function shake(msg){var d=$("dots");d.classList.remove("shake");void d.offsetWidth;d.classList.add("shake");$("lockSub").textContent=msg}
-  function openApp(){unlocked=true;showBioBtn(false);$("installBanner").hidden=standalone()||!!lsGet("wom.noinstall");$("lock").hidden=true;document.body.classList.remove("locked");animate=true;render();setTimeout(function(){if(getRec()&&!lsGet("wom.bioasked")&&bioSupported&&!bioId()&&$("overlay").hidden)offerBio()},900)}
+  function openApp(){unlocked=true;setTimeout(maybeHomeTour,1400);showBioBtn(false);$("installBanner").hidden=standalone()||!!lsGet("wom.noinstall");$("lock").hidden=true;document.body.classList.remove("locked");animate=true;render();setTimeout(function(){if(getRec()&&!lsGet("wom.bioasked")&&bioSupported&&!bioId()&&$("overlay").hidden)offerBio()},900)}
   function setupPin(msg){
     showBioBtn(false);
     return askPin("Create a 4-digit PIN",msg||"This keeps your records private.").then(function(p1){
@@ -368,7 +369,7 @@
   function bioBlocked(){return parseInt(lsGet("wom.bf")||"0",10)>=5}
   function bioKeyEl(){return document.querySelector(".bio-key")}
   function showBioBtn(on){bioShow=on;var k=bioKeyEl();if(k)k.classList.toggle("on",!!(on&&bioSupported&&bioId()&&!bioBlocked()))}
-  function paintBio(){var t=$("bioToggle");t.hidden=!bioSupported;t.textContent=bioName()+" unlock: "+(bioId()?"On":"Off");showBioBtn(bioShow)}
+  function paintBio(){var t=$("bioToggle");t.hidden=false;t.textContent=bioName()+" unlock: "+(bioId()?"On":"Off");showBioBtn(bioShow)}
   function bioCheck(){
     try{if(window.isSecureContext&&window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable&&navigator.credentials){
       PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function(ok){bioSupported=!!ok;paintBio()}).catch(function(){})}}catch(e){}
@@ -422,6 +423,7 @@
   }
   $("bioToggle").onclick=function(){
     if(bioId()){if(confirm("Turn off "+bioName()+" unlock? You will use your PIN.")){localStorage.removeItem(BIOKEY);localStorage.removeItem("wom.bf");paintBio();toast("Turned off")}}
+    else if(!(window.isSecureContext&&window.PublicKeyCredential&&navigator.credentials))bioHelp();
     else enableBio();
   };
 
@@ -557,24 +559,25 @@
     card.appendChild(el("span",null,words(m.t.amount)+" naira only"));
     card.appendChild(el("p",null,"Owed to "+(m.c.n||"-")+(m.t.purpose?" · "+m.t.purpose:"")));
     w.appendChild(card);
-    w.appendChild(el("p","sub","Please read everything, fill in your own details and sign. This is a legal document. Take your time, and ask for advice from a lawyer if you want to."));
+    w.appendChild(el("p","sub","First read the terms. Then fill in your own details, tick the boxes and sign. This is a legal document, so take your time and ask a lawyer for advice if you want to."));
     var f=el("div","ackform");
     var fn=field(f,"Your full name *","text",m.d0.name),ph=field(f,"Your phone number *","tel",m.d0.phone),ad=field(f,"Your home address *","area","","House number, street, town, state"),wk=field(f,"Workplace or business (optional)","text","");
     var gn=field(f,"Contact person: name (optional)","text","","A relative or friend we can reach"),gp=field(f,"Contact person: phone (optional)","tel","");
     var pb=field(f,"I will pay in full by *","date",m.t.due),pl=field(f,"How I will pay, e.g. instalments (optional)","area","");
     var wt=field(f,"Witness name (optional)","text","");
-    w.appendChild(f);
     var preview=function(){return {c:m.c,d:{name:fn.value.trim()||m.d0.name,phone:ph.value,address:ad.value,plan:pl.value.trim()},t:{amount:m.t.amount,orig:m.t.orig,paid:m.t.paid,date:m.t.date,payBy:pb.value,purpose:m.t.purpose}}};
-    w.appendChild(el("h3",null,"The terms you are agreeing to"));
+    w.appendChild(el("h3",null,"1. Read the terms you are agreeing to"));
     var tb=el("div","terms");w.appendChild(tb);
     function paintTerms(){tb.innerHTML="";var ol=el("ol");clauses(preview()).forEach(function(x){var li=el("li");li.appendChild(el("b",null,x[0]));li.appendChild(document.createTextNode(x[1]));ol.appendChild(li)});tb.appendChild(ol)}
     paintTerms();
+    w.appendChild(el("h3",null,"2. Your details"));w.appendChild(f);
+    w.appendChild(el("h3",null,"3. Tick to confirm"));
     var cs=el("div","checks");
     var c1=chk(cs,"I confirm that my details are true and that I owe the amount above.");
     var c2=chk(cs,"I have read and agree to all the terms above, including that this document can be used as evidence and that, if I default, the creditor may take the matter to court.");
     var c3=chk(cs,"I am signing freely, without pressure, threat or inducement.");
     w.appendChild(cs);
-    w.appendChild(el("h3",null,"Sign with your finger *"));
+    w.appendChild(el("h3",null,"4. Sign with your finger *"));
     var btn=el("button","btn block","Sign and submit");btn.disabled=true;
     var note=el("p","sub","Fields marked * are required. Tick all three boxes and sign to continue.");
     var pad=sigPad(function(){refresh()});
@@ -593,6 +596,7 @@
     };
     w.appendChild(el("p","fine","Prepared with the Who Owes Me template tool. It is a self-help document, not legal advice, and Who Owes Me is not a law firm."));
     s.appendChild(w);
+    setTimeout(function(){tourOnce("agree",[{sel:".terms",t:"1. Read the terms",d:"Read every line before you agree. It says what happens if the money is not paid."},{sel:".ackform",t:"2. Your details",d:"Type your own name, phone number and address. You can add a contact person too."},{sel:".checks",t:"3. Tick the boxes",d:"Tick all three boxes to show that you understand and agree."},{sel:".sigbox2",t:"4. Sign",d:"Sign with your finger inside the box, then tap Sign and submit."}])},700);
   }
   function debtorDone(r){
     var s=$("ackScreen");s.innerHTML="";s.scrollTop=0;
@@ -712,6 +716,77 @@
   }
   $("meBtn").onclick=function(){meForm()};
   $("useBtn").onclick=openUse;
+
+  /* ---------- guided tour (shows once per area) ---------- */
+  var tourActive=false;
+  var HOME_STEPS=[
+    {sel:".summary",t:"Your total",d:"This shows all the money people still owe you. It updates by itself."},
+    {sel:"#eyeBtn",t:"Hide or show",d:"Tap the eye to hide your amounts when people are around. Tap it again to show them."},
+    {sel:"#addBtn",t:"Add a debt",d:"Tap the gold + button to write down who owes you and how much."},
+    {sel:"#tabs",t:"Your lists",d:"Owing is everyone who owes you. Due soon is money due this week. Overdue is late money. Archive is everything fully paid."},
+    {sel:"#find",t:"Search and sort",d:"Find a person fast, or change the order of the list."},
+    {sel:"#menuBtn",t:"Menu",d:"Insights, light or dark mode and Settings are in here. Settings has Face ID, backup and the full How to use guide."}
+  ];
+  function tour(steps,done){
+    steps=steps.filter(function(s){var e=document.querySelector(s.sel);return e&&e.getClientRects().length});
+    if(!steps.length||tourActive)return false;
+    tourActive=true;
+    var root=el("div","tour"),spot=el("div","tspot"),card=el("div","tcard"),i=0;
+    root.appendChild(spot);root.appendChild(card);document.body.appendChild(root);
+    function end(){root.remove();tourActive=false;if(done)done()}
+    function next(){i++;if(i>=steps.length)end();else show()}
+    function show(){
+      var s=steps[i],e=document.querySelector(s.sel);
+      if(!e||!e.getClientRects().length){next();return}
+      try{e.scrollIntoView({block:"center"})}catch(x){}
+      setTimeout(function(){
+        var r=e.getBoundingClientRect(),pad=6;
+        spot.style.left=(r.left-pad)+"px";spot.style.top=(r.top-pad)+"px";spot.style.width=(r.width+pad*2)+"px";spot.style.height=(r.height+pad*2)+"px";
+        card.innerHTML="";card.style.top="-999px";
+        card.appendChild(el("small",null,(i+1)+" of "+steps.length));card.appendChild(el("b",null,s.t));card.appendChild(el("p",null,s.d));
+        var row=el("div","trow");
+        if(i<steps.length-1){var sk=el("button","tskip","Skip");sk.onclick=end;row.appendChild(sk)}
+        var nx=el("button","tnext",i===steps.length-1?"Got it":"Next");nx.onclick=next;row.appendChild(nx);card.appendChild(row);
+        var ch=card.offsetHeight||160,below=r.bottom+pad+14;
+        card.style.top=(below+ch+16<window.innerHeight?below:Math.max(12,r.top-pad-ch-14))+"px";
+      },240);
+    }
+    show();return true;
+  }
+  function tourOnce(key,steps){if(lsGet("wom.tour."+key))return;tour(steps,function(){try{localStorage.setItem("wom.tour."+key,"1")}catch(e){}})}
+  function maybeHomeTour(){
+    if(lsGet("wom.tour.home")||!unlocked||tourActive)return;
+    if(!$("overlay").hidden||!$("ackScreen").hidden||!$("docView").hidden||!$("lock").hidden)return;
+    tourOnce("home",HOME_STEPS);
+  }
+  $("tourBtn").onclick=function(){["home","detail","agree"].forEach(function(k){try{localStorage.removeItem("wom.tour."+k)}catch(e){}});close();setTimeout(maybeHomeTour,600)};
+
+  /* ---------- how to use ---------- */
+  var HOWTO=[
+    ["Add a debt","Tap the gold + button. Type the person's name, their WhatsApp number, the amount, the date they should pay, and what it was for. Tap Save. After saving, the app asks if you want them to sign an agreement."],
+    ["Read your lists","The home page shows the total money people owe you. Owing is everyone who still owes. Due soon is money due in the next 7 days. Overdue is money that is late. Archive keeps everyone who has fully paid."],
+    ["Send a reminder","On a person's card, tap Remind. WhatsApp opens with a message already written, and you just press send. For more choices, tap the person and pick Friendly, Firm or Final notice. You can change the words before you send. Final notice is the strongest and is picked for debts more than 14 days late."],
+    ["Record a part-payment","Tap the person. Under Record a payment, type the amount they gave you and tap Add. The green bar shows how much is paid. When the full amount is paid, the record moves to Archive. If you typed a wrong payment, tap Remove beside it."],
+    ["Mark as paid","If someone pays everything at once, tap Paid on their card. The record moves to Archive. If you did it by mistake, open Archive and tap Reopen."],
+    ["Get an agreement signed","Tap the person, then tap Get the agreement signed in the gold Agreement box. Choose Sign now, in person: hand the phone to the debtor. They read the terms, fill in their own details, tick the boxes and sign with a finger. Or choose Send a link: the debtor signs on their own phone and sends a code back to you on WhatsApp. Open the person again and tap Import signed code. A signed agreement shows as Signed on their card, and you can save it as a PDF."],
+    ["Edit or delete a record","Tap the person, then tap Edit name, amount, date or note. To delete, tap Delete at the bottom. For a few seconds you will see an Undo button if you deleted by mistake."],
+    ["Search and sort","Type in the search box above your list to find someone by name or note. Tap the button beside it to change the order: by due date, amount or name."],
+    ["Hide your amounts","Tap the eye beside Total owed to you to hide your total and your collected money. Tap it again to show them."],
+    ["Insights","Open the menu at the top right and tap Insights. It shows how much is owed, how much you collected, your overdue money and who owes you most."],
+    ["Light and dark mode","Open the menu at the top right and tap Dark mode or Light mode."],
+    ["PIN, recovery code and Face ID","Your PIN keeps other people out of the app. When you first make a PIN, the app gives you a recovery code. Write it down. If you forget your PIN, tap Forgot PIN and type the code to make a new one. Your records stay safe. To use Face ID or fingerprint, open Settings and tap Face ID / fingerprint unlock. After 5 wrong tries with Face ID, only the PIN works."],
+    ["Back up your records","Your records are only on this phone. Open Settings, tap Save backup file, and keep the file in a safe place such as WhatsApp or Google Drive. On a new phone, tap Restore from file and choose your backup."],
+    ["Put the app on your home screen","Open Settings, then How to install this app. It shows the steps for iPhone and Android."]
+  ];
+  function openHowTo(){
+    sheet(function(b){
+      b.appendChild(el("h2",null,"How to use"));
+      b.appendChild(el("p","sub","Tap a title to read how that feature works."));
+      HOWTO.forEach(function(x,i){var d=el("details","how");var s=el("summary",null,x[0]);d.appendChild(s);d.appendChild(el("p",null,x[1]));if(i===0)d.open=true;b.appendChild(d)});
+      var k=el("button","btn block","Close");k.onclick=close;b.appendChild(k);
+    });
+  }
+  $("howBtn").onclick=openHowTo;
 
   /* ---------- wiring ---------- */
   document.querySelectorAll(".tab").forEach(function(t){t.onclick=function(){setFilter(t.dataset.f)}});
