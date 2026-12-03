@@ -738,18 +738,21 @@
     function show(){
       var s=steps[i],e=document.querySelector(s.sel);
       if(!e||!e.getClientRects().length){next();return}
-      try{e.scrollIntoView({block:"center"})}catch(x){}
-      setTimeout(function(){
+      try{e.scrollIntoView({block:"center",behavior:"instant"})}catch(x){try{e.scrollIntoView({block:"center"})}catch(y){}}
+      card.innerHTML="";card.style.top="-999px";
+      card.appendChild(el("small",null,(i+1)+" of "+steps.length));card.appendChild(el("b",null,s.t));card.appendChild(el("p",null,s.d));
+      var row=el("div","trow");
+      if(i<steps.length-1){var sk=el("button","tskip","Skip");sk.onclick=end;row.appendChild(sk)}
+      var nx=el("button","tnext",i===steps.length-1?"Got it":"Next");nx.onclick=next;row.appendChild(nx);card.appendChild(row);
+      var myStep=i;
+      (function follow(){
+        if(!tourActive||myStep!==i||!root.isConnected)return;
         var r=e.getBoundingClientRect(),pad=6;
         spot.style.left=(r.left-pad)+"px";spot.style.top=(r.top-pad)+"px";spot.style.width=(r.width+pad*2)+"px";spot.style.height=(r.height+pad*2)+"px";
-        card.innerHTML="";card.style.top="-999px";
-        card.appendChild(el("small",null,(i+1)+" of "+steps.length));card.appendChild(el("b",null,s.t));card.appendChild(el("p",null,s.d));
-        var row=el("div","trow");
-        if(i<steps.length-1){var sk=el("button","tskip","Skip");sk.onclick=end;row.appendChild(sk)}
-        var nx=el("button","tnext",i===steps.length-1?"Got it":"Next");nx.onclick=next;row.appendChild(nx);card.appendChild(row);
         var ch=card.offsetHeight||160,below=r.bottom+pad+14;
         card.style.top=(below+ch+16<window.innerHeight?below:Math.max(12,r.top-pad-ch-14))+"px";
-      },240);
+        requestAnimationFrame(follow);
+      })();
     }
     show();return true;
   }

@@ -227,7 +227,7 @@ input,textarea,select{font-size:16px!important}
 .sintro{color:var(--muted);font-size:14px;margin:0 0 4px}
 
 .tour{position:fixed;inset:0;z-index:150}
-.tspot{position:fixed;border-radius:18px;border:2px solid #e0ae4a;box-shadow:0 0 0 9999px rgba(5,10,20,.74);transition:all .3s cubic-bezier(.3,.8,.2,1);pointer-events:none}
+.tspot{position:fixed;border-radius:18px;border:2px solid #e0ae4a;box-shadow:0 0 0 9999px rgba(5,10,20,.74);pointer-events:none}
 .tcard{position:fixed;left:16px;right:16px;max-width:420px;margin:0 auto;background:var(--card);color:var(--ink);border-radius:20px;padding:16px 18px;box-shadow:0 18px 40px -10px rgba(0,0,0,.5);animation:fade .25s}
 .tcard small{display:block;color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .tcard b{display:block;font-size:18px;margin:2px 0 4px}
