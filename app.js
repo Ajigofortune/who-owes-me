@@ -135,13 +135,13 @@
       var dd=field(b,"Date it should be paid (optional)","date",d&&d.due);
       var nt=field(b,"What is it for? (optional)","area",d&&d.note,"e.g. 2 bags of rice");
       var s=el("button","btn block","Save");s.onclick=function(){
-        var amt=parseFloat(a.value);
+        var added=null,amt=parseFloat(a.value);
         if(!n.value.trim()){toast("Enter a name");return}
         if(!(amt>0)){toast("Enter an amount");return}
         if(d&&amt<paidSum(d)&&!confirm("This amount is less than the "+naira(paidSum(d))+" already received, so the record will show as fully paid. Continue?"))return;
         if(d){d.name=n.value.trim();d.phone=p.value.trim();d.amount=amt;d.due=dd.value;d.note=nt.value.trim()}
-        else debts.push({id:Date.now().toString(36),name:n.value.trim(),phone:p.value.trim(),amount:amt,due:dd.value,note:nt.value.trim(),payments:[],created:new Date().toISOString()});
-        save();animate=true;render();close();toast("Saved")};
+        else debts.push(added={id:Date.now().toString(36),name:n.value.trim(),phone:p.value.trim(),amount:amt,due:dd.value,note:nt.value.trim(),payments:[],created:new Date().toISOString()});
+        save();animate=true;render();close();toast("Saved");if(added)setTimeout(function(){offerAgreement(added)},400)};
       b.appendChild(s);
     });
   }
@@ -176,7 +176,7 @@
       var hw=el("div");hw.appendChild(el("h2",null,d.name));
       hw.appendChild(el("p","sub",(bal(d)>0?naira(bal(d))+" left of "+naira(d.amount):"Fully paid ("+naira(d.amount)+")")+(d.note?" · "+d.note:"")));
       head.appendChild(hw);b.appendChild(head);
-      var eb=el("button","btn alt block","✎  Edit name, amount, date or note");eb.onclick=function(){openForm(d)};b.appendChild(eb);
+      var eb=el("button","btn alt block","✎  Edit name, amount, date or note");eb.onclick=function(){openForm(d)};b.appendChild(eb);proofBlock(b,d);
       if(d.payments.length&&bal(d)>0){var pg=el("div","prog"),pi=el("i");pi.style.width=Math.min(100,Math.round(paidSum(d)/d.amount*100))+"%";pg.appendChild(pi);b.appendChild(pg)}
       if(bal(d)>0){
         b.appendChild(el("label",null,"Message to send (you can edit it)"));
@@ -196,7 +196,6 @@
         row.appendChild(pi2);row.appendChild(pb);b.appendChild(row);
         var mp=el("button","btn alt block","Mark as fully paid");mp.onclick=function(){if(confirm("Mark as fully paid?")){markPaid(d);close();toast("Moved to Archive")}};b.appendChild(mp);
       }
-      proofBlock(b,d);
       if(d.payments.length){
         b.appendChild(el("label",null,"Payments received"));
         var ul=el("ul","hist");d.payments.forEach(function(p,i){var li=el("li");li.appendChild(el("span",null,fmtDate(p.date)));var r=el("span","pr");r.appendChild(el("b",null,naira(p.amt)));var x=el("button","rm","Remove");x.onclick=function(){if(confirm("Remove this payment of "+naira(p.amt)+"?")){d.payments.splice(i,1);save();render();openDetail(id);toast("Payment removed")}};r.appendChild(x);li.appendChild(r);ul.appendChild(li)});b.appendChild(ul);
@@ -608,8 +607,8 @@
   function meForm(then){
     var me=getMe()||{};
     sheet(function(b){
-      b.appendChild(el("h2",null,"Your details"));
-      b.appendChild(el("p","sub","These appear on acknowledgments you send, so the debtor knows who they owe. They stay on this phone."));
+      b.appendChild(el("h2",null,"My details (the creditor)"));
+      b.appendChild(el("p","sub","You are the person who is owed money. These appear on the agreement so the debtor knows who they owe. The debtor types in their own details when they sign. Saved on this phone only."));
       var n=field(b,"Your name or business name","text",me.n,"e.g. Mama Chidi Provisions"),p=field(b,"Your WhatsApp number","tel",me.p,"e.g. 0803 000 0000"),a=field(b,"Your address","area",me.a,"Shop or home address");
       var s=el("button","btn block","Save");s.onclick=function(){
         if(!n.value.trim()||!p.value.trim()||a.value.trim().length<4){toast("Fill in all three");return}
@@ -621,13 +620,14 @@
   function startAck(d){
     if(!meOk()){meForm(function(){startAck(d)});return}
     sheet(function(b){
-      b.appendChild(el("h2",null,"Get a signed acknowledgment"));
-      b.appendChild(el("p","sub","The debtor confirms the debt, agrees to the terms and signs. You get a document you can use as evidence."));
+      b.appendChild(el("h2",null,"Get the agreement signed"));
+      b.appendChild(el("p","sub","The debtor confirms the debt, ticks the boxes to agree to the terms, and signs. You get a document you can use as evidence."));
       var a=el("button","btn block","Sign now, in person");a.onclick=function(){
         close();openAckScreen(modelFor(d,newId()),"person",function(r){d.ack=r;delete d.ackReq;save();render();$("ackScreen").hidden=true;toast("Signed and saved");showDoc(r,"creditor",d)});
       };
       var l=el("button","btn alt block","Send a link to sign remotely");l.onclick=function(){sendLink(d)};
-      b.appendChild(a);b.appendChild(l);
+      var rt=el("button","btn alt block","Read the terms first");rt.onclick=function(){openTerms(d)};
+      b.appendChild(a);b.appendChild(l);b.appendChild(rt);
     });
   }
   function sendLink(d){
@@ -655,14 +655,39 @@
     });
   }
   function proofBlock(b,d){
-    b.appendChild(el("label",null,"Proof of debt"));
+    var box=el("div","proof");box.appendChild(el("b",null,"✍ Agreement"));
     if(d.ack){
-      var p=el("div","person");p.appendChild(el("b",null,"✓ Signed acknowledgment"));p.appendChild(document.createTextNode(" · "+d.ack.id+" · "+stampText(d.ack.ts)));b.appendChild(p);
-      var v=el("button","btn alt block","View document");v.onclick=function(){showDoc(d.ack,"creditor",d)};b.appendChild(v);
+      box.appendChild(el("p",null,"Signed by "+d.ack.d.name+" · "+stampText(d.ack.ts)+" · "+d.ack.id));
+      var v=el("button","btn block","View signed agreement");v.onclick=function(){showDoc(d.ack,"creditor",d)};box.appendChild(v);
     }else if(bal(d)>0){
-      var g=el("button","btn alt block","Get a signed acknowledgment");g.onclick=function(){startAck(d)};b.appendChild(g);
-      if(d.ackReq){var im=el("button","btn alt block","Import signed code (waiting for "+d.name+")");im.onclick=function(){importAck(d)};b.appendChild(im)}
-    }else b.appendChild(el("p","sub","No acknowledgment was signed for this record."));
+      box.appendChild(el("p",null,"The debtor reads the terms, ticks the boxes and signs. You get a document you can use as evidence if they do not pay."));
+      var g=el("button","btn block","Get the agreement signed");g.onclick=function(){startAck(d)};box.appendChild(g);
+      if(d.ackReq){var im=el("button","btn alt block","Import signed code (waiting for "+d.name+")");im.onclick=function(){importAck(d)};box.appendChild(im)}
+    }else box.appendChild(el("p",null,"No agreement was signed for this record."));
+    b.appendChild(box);
+  }
+  function termsFor(d){
+    var me=getMe()||{};
+    return {c:{n:me.n||"(your name)",p:me.p||"",a:me.a||""},d:{name:d.name,phone:"",address:"",plan:""},t:{amount:bal(d),orig:d.amount,paid:paidSum(d),date:String(d.created||"").slice(0,10),payBy:d.due||"",purpose:d.note||""}};
+  }
+  function openTerms(d){
+    sheet(function(b){
+      b.appendChild(el("h2",null,"The agreement terms"));
+      b.appendChild(el("p","sub","This is what the debtor reads and agrees to before signing."));
+      var t=el("div","terms"),ol=el("ol");
+      clauses(termsFor(d)).forEach(function(x){var li=el("li");li.appendChild(el("b",null,x[0]));li.appendChild(document.createTextNode(x[1]));ol.appendChild(li)});
+      t.appendChild(ol);b.appendChild(t);
+      var k=el("button","btn block","Back");k.onclick=function(){startAck(d)};b.appendChild(k);
+    });
+  }
+  function offerAgreement(d){
+    sheet(function(b){
+      b.appendChild(el("h2",null,"Debt saved"));
+      b.appendChild(el("p","sub","Want "+d.name+" to sign an agreement now? It gives you proof of the debt if they do not pay."));
+      var y=el("button","btn block","Get the agreement signed");y.onclick=function(){startAck(d)};
+      var n=el("button","btn alt block","Later");n.onclick=close;
+      b.appendChild(y);b.appendChild(n);
+    });
   }
   function openUse(){
     sheet(function(b){

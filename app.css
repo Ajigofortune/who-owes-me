@@ -205,3 +205,7 @@ input,textarea,select{font-size:16px!important}
 .lblrow{display:flex;align-items:center;justify-content:space-between}
 .eye{border:0;background:var(--bg);color:var(--muted);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
 .seg button{font-size:12.5px}
+
+.proof{margin:14px 0 4px;background:var(--card);border:1.5px solid var(--gold);border-radius:20px;padding:14px 16px}
+.proof>b{display:block;font-size:16px}
+.proof p{color:var(--muted);font-size:14px;margin:4px 0 8px}
